@@ -1,12 +1,16 @@
 <?php
 /** Portal del alumno. La pinta PadreController::index(). Recibe $base y $nombre. Su JavaScript llama a /padre/<método>. */
 $title = 'Mi portal | Colegio del Bosque';
-$extraCss = ['admin.css'];
+$extraCss = ['admin.css', 'boleto.css'];
+$extraJs  = ['vendor/qrcode-generator-1.4.4.js', 'boleto.js'];
 $img = $base . '/webService/wwwroot/img';
 ?>
 <!DOCTYPE html>
 <html lang="es">
-<head><?php require __DIR__ . '/../partials/head.php'; ?></head>
+<head>
+<?php require __DIR__ . '/../partials/head.php'; ?>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
 <body>
 <?php require __DIR__ . '/../partials/notificador.php'; ?>
 
@@ -25,6 +29,12 @@ $img = $base . '/webService/wwwroot/img';
 
     <section class="admin-wrap" style="margin-top:40px;">
         <p style="color:var(--texto-suave);margin-bottom:32px;">Grupo: <strong id="grado" style="color:var(--texto);">—</strong></p>
+
+        <!-- Boletos de eventos (QR). Solo aparece si hay algún evento próximo. -->
+        <div class="panel-seccion" id="secBoletos" hidden>
+            <h2><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 0 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg> Mis boletos</h2>
+            <div id="boletos"></div>
+        </div>
 
         <!-- Calificaciones -->
         <div class="panel-seccion">
@@ -133,7 +143,46 @@ $img = $base . '/webService/wwwroot/img';
             } catch { window.notify('error', 'No se pudieron guardar los correos.'); }
         });
 
+        // Boletos: uno por evento próximo. El QR solo se revela con "Abrir QR" (ahí mismo se descarga).
+        // Con adeudo llega sin QR (Token null) y se pide ponerse al corriente.
+        const ICO_QR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
+        const ICO_AVISO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+        const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        async function cargarBoletos() {
+            let d;
+            try { d = await (await fetch(API + '/boletos', { method: 'POST' })).json(); }
+            catch { window.notify('error', 'No se pudieron cargar tus boletos.'); return; }
+            if (!d.success) { window.notify('error', d.message); return; }
+            const items = d.data.items || [];
+            const sec = document.getElementById('secBoletos');
+            const cont = document.getElementById('boletos');
+            sec.hidden = items.length === 0;
+            cont.innerHTML = '';
+            items.forEach(b => {
+                const item = document.createElement('div');
+                item.className = 'boleto-item';
+                if (!b.Token) {
+                    const motivo = b.Estado === 'baja'
+                        ? 'La cuenta del alumno está dada de baja. Comunícate con la administración del colegio.'
+                        : 'Tu boleto aparece aquí en cuanto tus colegiaturas estén al corriente. Revisa "Mis pagos" o acude a la administración.';
+                    item.innerHTML = `<div class="boleto-aviso">${ICO_AVISO}<div><strong>${escHtml(b.Nombre)}: ${escHtml(b.Titulo)}</strong><p>${motivo}</p></div></div>`;
+                    cont.appendChild(item);
+                    return;
+                }
+                const tarjeta = document.createElement('div');
+                Boleto.pintar(tarjeta, b);
+                const acciones = document.createElement('div');
+                acciones.className = 'boleto-acciones';
+                acciones.innerHTML = `<button type="button" class="btn btn-primario">${ICO_QR} Abrir QR</button>`;
+                acciones.querySelector('button').addEventListener('click', () => Boleto.abrirQR(b));
+                item.append(tarjeta, acciones);
+                cont.appendChild(item);
+            });
+        }
+
         cargar();
+        cargarBoletos();
     </script>
 </body>
 </html>

@@ -5,6 +5,7 @@
  *   /padre/index           → pantalla
  *   /padre/resumen         → su grupo, calificaciones del ciclo activo, pagos y correos de tutor
  *   /padre/guardarCorreos  → a qué correos llega el reporte semanal
+ *   /padre/boletos         → sus boletos (QR) para los eventos que vienen; los emite si le faltan y está al corriente
  * La URL anterior /padre redirige a /padre/index (tabla Rutas).
  */
 class PadreController extends Controller
@@ -66,6 +67,27 @@ class PadreController extends Controller
 
         if (!$result->status()) {
             $this->success('Correos guardados.');
+        } else {
+            $this->failure($result);
+        }
+    }
+
+    /**
+     * Un boleto por evento abierto que no ha pasado. Con colegiaturas vencidas (o de baja) el boleto llega sin QR:
+     * la pantalla le pide ponerse al corriente. Las fechas van en hora de México (HoraMexico).
+     */
+    public function boletos(): void
+    {
+        $cuenta = $this->cuenta();
+
+        $this->api->command('Padre', 'Padre', 'Tickets');
+        $this->api->addParameter('IdCuenta', 'I', $cuenta->IdCuenta);
+        $this->api->addParameter('Hoy',      'D', HoraMexico::today());
+        $this->api->addParameter('Ahora',    'S', HoraMexico::timestamp());
+        $result = $this->api->execute();
+
+        if (!$result->status()) {
+            $this->success('Boletos obtenidos.', ['items' => BoletoFamilia::fromTable($result->table())]);
         } else {
             $this->failure($result);
         }

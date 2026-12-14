@@ -26,7 +26,7 @@ function sendSecurityHeaders(): void
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header('Permissions-Policy: camera=(self), microphone=(), geolocation=()');   // cámara: solo este sitio (lector de boletos QR)
     if (isHttps()) header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
 

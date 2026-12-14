@@ -11,6 +11,8 @@ class PadreBusiness extends Entity
     public ?int    $IdCiclo      = null;
     public ?string $CorreoTutor  = null;   // encriptado; null = sin correo
     public ?string $CorreoTutor2 = null;
+    public ?string $Hoy          = null;   // hora de México (HoraMexico): la base puede estar en UTC
+    public ?string $Ahora        = null;
 
     /** La cuenta del usuario (tabla vacía si no es un alumno). */
     public function account(): array
@@ -51,6 +53,19 @@ class PadreBusiness extends Entity
     {
         $this->db->command('sp_colegiatura_listar');
         $this->db->addParameter('IdCuenta', $this->IdCuenta);
+        return $this->db->execute();
+    }
+
+    /**
+     * Sus boletos de los eventos abiertos que no han pasado; emite los que le falten si está al corriente.
+     * Con adeudo o de baja llegan sin folio ni token.
+     */
+    public function tickets(): array
+    {
+        $this->db->command('sp_padre_boletos');
+        $this->db->addParameter('IdCuenta', $this->IdCuenta);
+        $this->db->addParameter('Hoy',      $this->Hoy);
+        $this->db->addParameter('Ahora',    $this->Ahora);
         return $this->db->execute();
     }
 }

@@ -42,7 +42,8 @@ RewriteRule ^(.*)$ index.php [QSA,L]
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
-    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+    # camera=(self): la pantalla /boleto/escaner lee los QR de los boletos con la cámara del mismo sitio
+    Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
     Header always unset X-Powered-By
 </IfModule>
 

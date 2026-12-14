@@ -1,0 +1,236 @@
+/* ============================================================
+   Boleto de entrada con QR (portal de la familia y vista previa del administrador).
+   Lo pinta wwwroot/JavaScript/boleto.js. Se adapta al ancho de SU contenedor (container queries):
+   horizontal como el diseño desde 860 px; en celular, en columna.
+   ============================================================ */
+.boleto-wrap {
+    container-type: inline-size;
+    --b-verde: #173b2c;
+    --b-rojo: #a3262a;
+    --b-linea: #ddd6c8;
+    --b-gris: #6b6b6b;
+    --b-serif: "DM Serif Display", Georgia, "Times New Roman", serif;
+    --b-sans: "Prompt", "Nunito", system-ui, sans-serif;
+}
+
+.boleto {
+    position: relative;
+    display: grid;
+    grid-template-columns: 29.1% 1fr 23.5%;
+    min-height: 38.9cqw;            /* la proporción del diseño (1600 × 622); crece si el texto no cabe */
+    background: #fff;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 18px 44px rgba(23, 59, 44, .16), 0 2px 6px rgba(23, 59, 44, .08);
+    color: var(--b-verde);
+    font-family: var(--b-sans);
+}
+
+/* Los textos van con ".boleto" delante: pesan más que los estilos de un modal o de la página (h3, p). */
+/* Ilustración del evento */
+.boleto-arte { position: relative; background: #12301f; overflow: hidden; }
+.boleto-arte img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.boleto-arte.sin-imagen {
+    background:
+        radial-gradient(circle at 50% 22%, rgba(255, 236, 170, .95) 0 1.4%, rgba(255, 220, 130, .35) 3%, transparent 14%),
+        radial-gradient(ellipse at 50% 120%, #f4f1ea 0 30%, transparent 31%),
+        linear-gradient(#173b2c, #0f2a1d);
+}
+
+/* Cuerpo: evento, fecha, hora, lugar y alumno */
+.boleto-cuerpo {
+    padding: 4.4cqw 3.4cqw 3cqw 3.7cqw;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.boleto .boleto-kicker {
+    font-weight: 600;
+    font-size: clamp(11px, 1.38cqw, 22px);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--b-rojo);
+    margin: 0;
+}
+.boleto .boleto-titulo {
+    font-family: var(--b-serif);
+    font-weight: 400;
+    font-size: clamp(30px, 5.5cqw, 88px);
+    line-height: 1.04;
+    letter-spacing: -.01em;
+    color: var(--b-verde);
+    margin: 1.6cqw 0 2.4cqw;
+    text-wrap: balance;
+}
+.boleto-linea { border: 0; border-top: 1px solid var(--b-linea); margin: 0 0 2.2cqw; }
+.boleto-datos {
+    display: grid;
+    grid-template-columns: max-content max-content max-content;
+    gap: 0 2.4cqw;
+    margin: 0;
+}
+.boleto-datos dt {
+    font-weight: 600;
+    font-size: clamp(10px, 1.13cqw, 18px);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--b-rojo);
+    margin-bottom: .5cqw;
+}
+.boleto-datos dd {
+    margin: 0;
+    font-weight: 500;
+    font-size: clamp(14px, 1.72cqw, 29px);
+    line-height: 1.22;
+    color: var(--b-verde);
+}
+.boleto-alumno { grid-template-columns: 1fr; margin-top: 2.2cqw; }
+.boleto-datos .nw, .boleto-datos dd { white-space: nowrap; }
+.boleto-alumno dd { white-space: normal; }
+.boleto-alumno dd { overflow-wrap: anywhere; }
+
+/* Talón: logo, QR, folio */
+.boleto-talon {
+    position: relative;
+    border-left: 2px dashed #a9a9a9;
+    margin: 1.75cqw 0;
+    padding: 0 1.6cqw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: .8cqw;
+}
+.boleto-logo { width: clamp(90px, 12.4cqw, 200px); height: auto; margin-bottom: 1cqw; }
+.boleto .boleto-tipo {
+    font-family: var(--b-serif);
+    font-size: clamp(14px, 1.85cqw, 30px);
+    line-height: 1.05;
+    text-transform: uppercase;
+    color: var(--b-verde);
+    margin: .4cqw 0 0;
+}
+.boleto .boleto-folio {
+    font-weight: 600;
+    font-size: clamp(11px, 1.25cqw, 20px);
+    letter-spacing: .12em;
+    color: var(--b-rojo);
+    margin: 0;
+}
+.boleto .boleto-evento { font-weight: 300; font-size: clamp(10px, 1.15cqw, 19px); color: var(--b-gris); margin: 0; }
+
+/* Ya se usó */
+.boleto-sello {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-12deg);
+    border: 3px solid var(--b-rojo);
+    color: var(--b-rojo);
+    background: rgba(255, 255, 255, .88);
+    border-radius: 10px;
+    padding: .5em .9em;
+    font-weight: 700;
+    font-size: clamp(12px, 1.5cqw, 22px);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    line-height: 1.25;
+}
+.boleto-sello small { display: block; font-weight: 500; letter-spacing: .04em; text-transform: none; }
+
+/* Celular: en columna */
+@container (max-width: 859px) {
+    .boleto { grid-template-columns: 1fr; min-height: 0; }
+    .boleto-arte { height: 150px; }
+    .boleto-arte img { object-position: 50% 18%; }
+    .boleto-cuerpo { padding: 22px 22px 18px; }
+    .boleto .boleto-kicker { font-size: 12px; }
+    .boleto .boleto-titulo { font-size: clamp(30px, 10cqw, 44px); margin: 8px 0 16px; }
+    .boleto-linea { margin-bottom: 14px; }
+    .boleto-datos { grid-template-columns: max-content minmax(0, 1fr); gap: 12px 22px; }
+    .boleto-datos > div:nth-child(3) { grid-column: 1 / -1; }
+    .boleto-datos dt { font-size: 11px; margin-bottom: 3px; }
+    .boleto-datos dd { font-size: 16px; white-space: normal; }
+    .boleto-alumno { margin-top: 14px; grid-template-columns: 1fr; }
+    .boleto-alumno dd { font-size: 18px; }
+    .boleto-talon {
+        border-left: 0;
+        border-top: 2px dashed #a9a9a9;
+        margin: 0 18px;
+        padding: 20px 0 24px;
+        gap: 8px;
+    }
+    .boleto-logo { width: 110px; margin: 0; }
+    .boleto .boleto-tipo { font-size: 20px; }
+    .boleto .boleto-folio { font-size: 14px; }
+    .boleto .boleto-evento { font-size: 13px; }
+    .boleto-sello { font-size: 15px; }
+}
+
+/* Botones debajo del boleto */
+.boleto-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.boleto-acciones .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.boleto-acciones .btn svg { width: 18px; height: 18px; }
+.boleto-item + .boleto-item { margin-top: 36px; }
+
+/* Aviso sin QR (adeudo, baja) */
+.boleto-aviso {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #7c2d12;
+}
+.boleto-aviso svg { flex: 0 0 26px; width: 26px; height: 26px; margin-top: 2px; }
+.boleto-aviso strong { display: block; font-size: 1.05rem; margin-bottom: 4px; color: #7c2d12; }
+.boleto-aviso p { margin: 0; color: #9a3412; }
+
+/* QR en pantalla completa (botón "Abrir QR") */
+.qr-pantalla {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    text-align: center;
+    color: #173b2c;
+    font-family: "Prompt", "Nunito", system-ui, sans-serif;
+}
+.qr-pantalla[hidden] { display: none; }
+.qr-pantalla .qr-grande { width: min(86vw, 62vh, 460px); aspect-ratio: 1; }
+.qr-pantalla .qr-grande svg { width: 100%; height: 100%; display: block; }
+.qr-pantalla .qr-ev { font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #a3262a; font-size: 13px; margin: 0; }
+.qr-pantalla .qr-alumno { font-family: "DM Serif Display", Georgia, serif; font-size: clamp(24px, 6vw, 36px); line-height: 1.1; margin: 0; }
+.qr-pantalla .qr-folio { font-weight: 600; letter-spacing: .12em; color: #a3262a; margin: 0; }
+.qr-pantalla .qr-ayuda { color: #6b6b6b; font-size: 14px; margin: 0; max-width: 340px; }
+.qr-pantalla .qr-descargar {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; margin-top: 4px;
+    border-radius: 999px; border: 2px solid #173b2c; background: #fff; color: #173b2c;
+    font: 600 15px "Prompt", "Nunito", system-ui, sans-serif; cursor: pointer;
+}
+.qr-pantalla .qr-descargar svg { width: 18px; height: 18px; }
+.qr-pantalla .qr-descargar:disabled { opacity: .5; cursor: wait; }
+.qr-pantalla .qr-cerrar {
+    position: absolute;
+    top: calc(12px + env(safe-area-inset-top));
+    right: 12px;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 0;
+    background: #f1efe9;
+    color: #173b2c;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+}

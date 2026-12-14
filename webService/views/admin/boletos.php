@@ -1,0 +1,268 @@
+<?php
+/** Pantalla de eventos con boletos (QR). La pinta BoletoController::index(). Recibe $base. Su JavaScript llama a /boleto/<método>. */
+$title = 'Eventos y boletos | Admin';
+$extraCss = ['admin.css', 'boleto.css'];
+$extraJs  = ['vendor/qrcode-generator-1.4.4.js', 'boleto.js'];
+$img = $base . '/webService/wwwroot/img';
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<?php require __DIR__ . '/../partials/head.php'; ?>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+    .ev-titulo { display: block; color: var(--texto-suave); font-size: .85rem; margin-top: 2px; }
+    .ev-num { font-family: var(--fuente-titulo); font-weight: 600; font-size: 1.05rem; }
+    .admin-cab .cab-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .admin-cab .cab-btns .btn { display: inline-flex; align-items: center; gap: 8px; }
+    .admin-cab .cab-btns svg { width: 18px; height: 18px; }
+    .icon-btn.lecturas { background: #ecfdf5; color: #047857; }
+    .campos-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .vista-previa { margin: 6px 0 18px; }
+    .vista-previa > p { font-size: .85rem; color: var(--texto-suave); margin-bottom: 8px; }
+    .ayuda { font-size: .8rem; color: var(--texto-suave); margin-top: 4px; }
+    .res { font-size: .78rem; padding: .25em .7em; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+    .res.ok { background: #dcfce7; color: #15803d; }
+    .res.no { background: #fdeaea; color: #b91c1c; }
+    .res.av { background: #fef3c7; color: #92400e; }
+    @media (max-width: 560px) {
+        .campos-2 { grid-template-columns: 1fr; }
+        .modal-in { padding: 22px 18px; }
+    }
+</style>
+</head>
+<body>
+<?php require __DIR__ . '/../partials/notificador.php'; ?>
+
+    <header class="panel-top">
+        <div class="contenedor inner">
+            <a href="<?= $base ?>/dashboard/index" class="marca">
+                <img src="<?= $img ?>/logo.png" alt="Colegio del Bosque">
+                <span>Colegio del Bosque<small>Panel de administración</small></span>
+            </a>
+            <button class="btn-salir" onclick="cerrarSesion()">Cerrar sesión</button>
+        </div>
+    </header>
+
+    <a class="volver-panel" href="<?= $base ?>/dashboard/index">
+        <svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        Volver al panel
+    </a>
+
+    <section class="admin-wrap">
+        <div class="admin-cab">
+            <h2>Eventos y boletos</h2>
+            <div class="cab-btns">
+                <?php if (can('boleto/escaner')): ?>
+                <a class="btn btn-fantasma" href="<?= $base ?>/boleto/escaner">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+                    Abrir cámara
+                </a>
+                <?php endif; ?>
+                <button class="btn btn-primario" onclick="abrirAlta()">+ Nuevo evento</button>
+            </div>
+        </div>
+        <p style="color:var(--texto-suave);margin:-6px 0 20px;max-width:760px;">
+            Cada familia ve su boleto en su portal: uno por alumno, con folio y QR, y vale para una sola entrada.
+            Si el alumno tiene colegiaturas vencidas, no ve su QR y la cámara no lo deja pasar (los cobros de libros no cuentan).
+        </p>
+        <div class="tabla-scroll">
+            <table class="tabla">
+                <thead><tr><th>Evento</th><th>Fecha</th><th>Lugar</th><th>Boletos</th><th>Entradas</th><th>Estado</th><th></th></tr></thead>
+                <tbody id="filas"></tbody>
+            </table>
+        </div>
+        <p class="tabla-vacia" id="vacio" style="display:none;">Aún no hay eventos. Crea el primero con "+ Nuevo evento".</p>
+    </section>
+
+    <dialog class="modal ancho" id="modal">
+        <div class="modal-in">
+            <h3 id="modalTitulo">Nuevo evento</h3>
+            <form id="form">
+                <input type="hidden" name="IdEvento">
+                <div class="vista-previa">
+                    <p>Así lo verá cada familia, con el nombre de su hijo y su folio. El QR solo aparece cuando tocan "Abrir QR".</p>
+                    <div id="preview"></div>
+                </div>
+                <div class="campos-2">
+                    <div class="campo"><label for="f_nombre">Nombre del evento</label><input id="f_nombre" type="text" name="Nombre" maxlength="80" placeholder="Festival Navideño 2026" required></div>
+                    <div class="campo"><label for="f_titulo">Título</label><input id="f_titulo" type="text" name="Titulo" maxlength="120" placeholder="Una luz para el mundo" required></div>
+                    <div class="campo"><label for="f_fecha">Fecha</label><input id="f_fecha" type="date" name="Fecha" required></div>
+                    <div class="campo"><label for="f_hora">Hora</label><input id="f_hora" type="time" name="Hora"></div>
+                    <div class="campo"><label for="f_lugar">Lugar</label><input id="f_lugar" type="text" name="Lugar" maxlength="80" placeholder="Teatro Sor Juana"></div>
+                    <div class="campo"><label for="f_lugar2">Lugar (segunda línea)</label><input id="f_lugar2" type="text" name="LugarDetalle" maxlength="80" placeholder="San Mateo Atenco"></div>
+                    <div class="campo"><label for="f_imagen">Ilustración</label><input id="f_imagen" type="file" name="Imagen" accept="image/jpeg,image/png,image/webp">
+                        <p class="ayuda">JPG, PNG o WebP de máximo 2 MB. Vertical (como 3 × 4) se ve mejor. Sin archivo nuevo se queda la que tenía.</p></div>
+                    <div class="campo"><label for="f_activo">Estado</label>
+                        <select id="f_activo" name="Activo"><option value="1">Abierto: las familias ven su boleto</option><option value="0">Cerrado: sin boletos ni entradas</option></select>
+                    </div>
+                </div>
+                <div class="modal-acciones">
+                    <button type="button" class="btn btn-fantasma" onclick="modal.close()">Cancelar</button>
+                    <button type="submit" class="btn btn-primario">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog class="modal ancho" id="modalLecturas">
+        <div class="modal-in">
+            <h3 id="lecturasTitulo">Lecturas</h3>
+            <div class="tabla-scroll">
+                <table class="tabla">
+                    <thead><tr><th>Hora</th><th>Resultado</th><th>Alumno</th><th>Folio</th><th>Escaneó</th></tr></thead>
+                    <tbody id="filasLecturas"></tbody>
+                </table>
+            </div>
+            <p class="tabla-vacia" id="vacioLecturas" style="display:none;">Todavía no se ha escaneado ningún boleto.</p>
+            <div class="modal-acciones"><button type="button" class="btn btn-fantasma" onclick="modalLecturas.close()">Cerrar</button></div>
+        </div>
+    </dialog>
+
+    <script>
+        const API = window.BASE_URL + '/boleto';
+        const filas = document.getElementById('filas');
+        const vacio = document.getElementById('vacio');
+        const modal = document.getElementById('modal');
+        const modalLecturas = document.getElementById('modalLecturas');
+        const form = document.getElementById('form');
+        const preview = document.getElementById('preview');
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const RESULTADOS = {
+            valido: ['Entró', 'ok'], usado: ['Ya había entrado', 'av'], adeudo: ['Con adeudo', 'no'], baja: ['De baja', 'no'],
+            otro_evento: ['Otro evento', 'av'], cerrado: ['Evento cerrado', 'av'], invalido: ['Código no válido', 'no'],
+        };
+        let editando = null;
+        let imagenLocal = null;   // la imagen elegida, para la vista previa (aún sin guardar)
+
+        function cerrarSesion() {
+            fetch(window.BASE_URL + '/auth/salir', { method: 'POST' })
+                .finally(() => location.href = window.BASE_URL + '/auth/entrar');
+        }
+
+        async function cargar() {
+            let result;
+            try { result = await (await fetch(API + '/listar')).json(); }
+            catch { window.notify('error', 'No se pudieron cargar los eventos.'); return; }
+            if (!result.success) { window.notify('error', result.message); return; }
+            const items = result.data.items || [];
+            filas.innerHTML = '';
+            vacio.style.display = items.length ? 'none' : 'block';
+            items.forEach(ev => {
+                const [dia, fecha] = Boleto.fecha(ev.Fecha);
+                const pasado = ev.Fecha < result.data.hoy;
+                const estado = !ev.Activo ? ['Cerrado', 'pendiente'] : pasado ? ['Ya pasó', 'parcial'] : ['Abierto', 'pagado'];
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${esc(ev.Nombre)}</strong><span class="ev-titulo">${esc(ev.Titulo)}</span></td>
+                    <td>${esc(dia)} ${esc(fecha)}${ev.Hora ? '<br><small>' + esc(Boleto.hora(ev.Hora)) + '</small>' : ''}</td>
+                    <td>${esc(ev.Lugar || '—')}${ev.LugarDetalle ? '<br><small>' + esc(ev.LugarDetalle) + '</small>' : ''}</td>
+                    <td class="ev-num">${ev.Emitidos}</td>
+                    <td class="ev-num">${ev.Entradas}</td>
+                    <td><span class="badge-estatus ${estado[1]}">${estado[0]}</span></td>
+                    <td><div class="acciones">
+                        <button class="icon-btn lecturas" title="Lecturas de la cámara"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+                        <button class="icon-btn editar" title="Editar"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></svg></button>
+                        <button class="icon-btn borrar" title="Eliminar" ${ev.Emitidos ? 'disabled' : ''}><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+                    </div></td>`;
+                tr.querySelector('.lecturas').addEventListener('click', () => verLecturas(ev));
+                tr.querySelector('.editar').addEventListener('click', () => abrirEdicion(ev));
+                tr.querySelector('.borrar').addEventListener('click', () => eliminar(ev));
+                filas.appendChild(tr);
+            });
+        }
+
+        /** El boleto de muestra con lo que lleva el formulario (nombre del alumno y QR de ejemplo). */
+        function pintarPreview() {
+            const f = form.elements;
+            Boleto.pintar(preview, {
+                IdEvento: editando?.IdEvento || 0, TieneImagen: !imagenLocal && !!editando?.TieneImagen,
+                Nombre: f.Nombre.value || 'Festival Navideño 2026', Titulo: f.Titulo.value || 'Una luz para el mundo',
+                Fecha: f.Fecha.value || '2026-12-16', Hora: f.Hora.value, Lugar: f.Lugar.value, LugarDetalle: f.LugarDetalle.value,
+                Alumno: 'Nombre del alumno', Folio: 1, Estado: 'listo',
+            });
+            if (imagenLocal) {
+                const arte = preview.querySelector('.boleto-arte');
+                arte.classList.remove('sin-imagen');
+                arte.innerHTML = `<img src="${imagenLocal}" alt="">`;
+            }
+        }
+        form.addEventListener('input', pintarPreview);
+        form.elements.Imagen.addEventListener('change', () => {
+            const archivo = form.elements.Imagen.files[0];
+            if (imagenLocal) URL.revokeObjectURL(imagenLocal);
+            imagenLocal = archivo ? URL.createObjectURL(archivo) : null;
+            if (archivo && archivo.size > 2 * 1024 * 1024) window.notify('warning', 'La imagen pesa más de 2 MB: elige una más ligera.');
+            pintarPreview();
+        });
+
+        function abrirAlta() {
+            editando = null;
+            document.getElementById('modalTitulo').textContent = 'Nuevo evento';
+            form.reset(); form.elements.IdEvento.value = ''; form.elements.Activo.value = '1';
+            if (imagenLocal) URL.revokeObjectURL(imagenLocal);
+            imagenLocal = null;
+            pintarPreview();
+            modal.showModal();
+        }
+
+        function abrirEdicion(ev) {
+            editando = ev;
+            document.getElementById('modalTitulo').textContent = 'Editar evento';
+            form.reset();
+            for (const campo of ['IdEvento', 'Nombre', 'Titulo', 'Fecha', 'Hora', 'Lugar', 'LugarDetalle']) form.elements[campo].value = ev[campo] ?? '';
+            form.elements.Activo.value = ev.Activo ? '1' : '0';
+            if (imagenLocal) URL.revokeObjectURL(imagenLocal);
+            imagenLocal = null;
+            pintarPreview();
+            modal.showModal();
+        }
+
+        // Guardar: con IdEvento es un cambio; sin él, un alta. Va como FormData por la imagen.
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const boton = form.querySelector('[type=submit]');
+            boton.disabled = true;
+            try {
+                const result = await (await fetch(API + '/guardar', { method: 'POST', body: new FormData(form) })).json();
+                window.notifyResponse(result);
+                if (result.success) { modal.close(); cargar(); }
+            } catch { window.notify('error', 'No se pudo guardar el evento.'); }
+            finally { boton.disabled = false; }
+        });
+
+        async function eliminar(ev) {
+            if (!await window.confirmar(`¿Eliminar el evento "${ev.Nombre}"?`, { peligro: true, confirmar: 'Eliminar' })) return;
+            const fd = new FormData(); fd.append('IdEvento', ev.IdEvento);
+            const result = await (await fetch(API + '/eliminar', { method: 'POST', body: fd })).json();
+            window.notifyResponse(result);
+            if (result.success) cargar();
+        }
+
+        async function verLecturas(ev) {
+            document.getElementById('lecturasTitulo').textContent = `Lecturas · ${ev.Nombre}`;
+            const cuerpo = document.getElementById('filasLecturas');
+            cuerpo.innerHTML = '';
+            modalLecturas.showModal();
+            let result;
+            try { result = await (await fetch(API + '/listarLecturas?IdEvento=' + encodeURIComponent(ev.IdEvento))).json(); }
+            catch { window.notify('error', 'No se pudieron cargar las lecturas.'); return; }
+            if (!result.success) { window.notify('error', result.message); return; }
+            const items = result.data.items || [];
+            document.getElementById('vacioLecturas').style.display = items.length ? 'none' : 'block';
+            items.forEach(l => {
+                const [txt, cls] = RESULTADOS[l.Resultado] || [l.Resultado, 'av'];
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${esc((l.Fecha || '').slice(5).replace(' ', ' · '))}</td>
+                    <td><span class="res ${cls}">${esc(txt)}</span></td>
+                    <td>${esc(l.Alumno || '—')}${l.Grado ? ' <small style="color:var(--texto-suave)">' + esc(l.Grado) + '</small>' : ''}</td>
+                    <td>${l.Folio ? esc(Boleto.folio(l.Folio)) : '—'}</td>
+                    <td>${esc(l.Lector || '—')}</td>`;
+                cuerpo.appendChild(tr);
+            });
+        }
+
+        cargar();
+    </script>
+</body>
+</html>

@@ -26,6 +26,7 @@ final class CatalogoCodigo
             'grupos' => [
                 'escolar' => ['Control escolar', 'school',          10],
                 'pagos'   => ['Pagos',           'payments',        20],
+                'eventos' => ['Eventos',         'confirmation_number', 25],
                 'padre'   => ['Familias',        'family_restroom', 30],
                 'sistema' => ['Sistema',         'settings',        40],
             ],
@@ -47,6 +48,8 @@ final class CatalogoCodigo
                 'esquemapago/index'    => ['grupo' => 'pagos',   'nombre' => 'Esquemas de pago',        'orden' => 30],
                 'tiporecibo/index'     => ['grupo' => 'pagos',   'nombre' => 'Tipos de recibo',         'orden' => 40],
                 'tipodescuento/index'  => ['grupo' => 'pagos',   'nombre' => 'Tipos de descuento',      'orden' => 50],
+                'boleto/index'         => ['grupo' => 'eventos', 'nombre' => 'Eventos y boletos',       'orden' => 10],
+                'boleto/escaner'       => ['grupo' => 'eventos', 'nombre' => 'Validar boletos (cámara)', 'orden' => 20],
                 'padre/index'          => ['grupo' => 'padre',   'nombre' => 'Panel de la familia',     'orden' => 10],
                 'desarrollador/index'  => ['grupo' => 'sistema', 'nombre' => 'Panel del desarrollador', 'orden' => 10],
                 'cuenta/index'         => ['grupo' => 'sistema', 'nombre' => 'Cuentas',                 'orden' => 20],
@@ -57,6 +60,7 @@ final class CatalogoCodigo
             // Métodos que NO cuelgan de 'index' ('' = sin padre: marcar la pantalla no lo da; se concede aparte).
             'padre' => [
                 'reporte/grupos' => '',          // trabajar los reportes de TODOS los grupos (el Administrador), no solo los suyos
+                'boleto/validar' => 'escaner',   // quien tiene la cámara valida, aunque no administre los eventos
             ],
 
             // Pantallas públicas o de paso: no van en ningún panel ni cuelgan de otra pantalla.
@@ -69,11 +73,13 @@ final class CatalogoCodigo
                 'contacto/index'  => 'publico',
                 'contacto/enviar' => 'publico',
                 'recibo/imprimir' => 'sesion',   // el controller decide: quien administra recibos, o el alumno dueño del recibo
+                'boleto/foto'     => 'sesion',   // la ilustración del evento: la ven el administrador y la familia en su boleto
             ],
 
             // SoloPost distinto de la convención (ver isRead()).
             'solo_post' => [
-                'auth/salir' => 0,
+                'auth/salir'  => 0,
+                'boleto/foto' => 0,   // la pinta un <img>: va por GET
             ],
 
             // Solo un perfil EsAdmin (Desarrollador) los puede conceder.
@@ -88,6 +94,7 @@ final class CatalogoCodigo
                 'alumno/index'  => ['grupo/listar'],
                 'docente/index' => ['grupo/listar'],
                 'grupo/index'   => ['ciclo/listar', 'materia/listar'],
+                'boleto/escaner' => ['boleto/listar', 'boleto/listarLecturas'],
             ],
         ];
     }
