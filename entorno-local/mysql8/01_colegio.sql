@@ -1,5 +1,5 @@
 -- ============================================================================================
--- Entorno local · base del COLEGIO · generado el 2026-11-19 con entorno-local/armar.py
+-- Entorno local · base del COLEGIO · generado el 2026-12-14 con entorno-local/armar.py
 -- Estructura de producción (esquema/produccion/colegio.sql, sin datos personales) + todas las entregas de
 -- DeployBacklog, en orden. NO editar a mano: se regenera. Importar en una base VACÍA (ver entorno-local/README.md).
 -- ============================================================================================
@@ -5243,6 +5243,584 @@ CALL sp_ruta_registrar('desarrollador/perfiles',         'redireccion', '/cuenta
 CALL sp_ruta_registrar('desarrollador/permisos',         'redireccion', '/perfilacceso/index',   301, 1, '', 1, 0, 0);
 CALL sp_ruta_registrar('perfil/index',                   'redireccion', '/cuenta/index',         301, 1, 'Antes: PerfilController', 1, 0, 0);
 CALL sp_ruta_registrar('permiso/index',                  'redireccion', '/perfilacceso/index',   301, 1, 'Antes: PermisoController', 1, 0, 0);
+
+
+DELIMITER ;
+-- ######## pendiente/2026-12-14_boletos-qr/01_tablas_boletos.sql ########
+-- ============================================================================================
+-- Colegio del Bosque · Boletos con QR para eventos y festivales (2026-12-14)
+--
+--   evento_acceso   el evento con boletos (festival navideño…): lo que se imprime en el boleto
+--   boleto          UNO por alumno y por evento: folio consecutivo y un token aleatorio (lo único que lleva el QR)
+--   boleto_lectura  cada lectura de la cámara del administrador, valga o no (bitácora)
+--
+-- La tabla `evento` que ya existe es la del calendario (feriados, vacaciones) y no se toca.
+-- Aditivo e idempotente: solo crea (IF NOT EXISTS). Procedures: webService/sql/sp/sp_boleto.sql y sp_padre.sql.
+-- ============================================================================================
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS evento_acceso (
+    id_evento_acceso INT          NOT NULL AUTO_INCREMENT,
+    nombre           VARCHAR(80)  NOT NULL,            -- Festival Navideño 2026 (la línea roja de arriba)
+    titulo           VARCHAR(120) NOT NULL,            -- Una luz para el mundo
+    fecha            DATE         NOT NULL,
+    hora             TIME         NULL,
+    lugar            VARCHAR(80)  NULL,                -- Teatro Sor Juana
+    lugar_detalle    VARCHAR(80)  NULL,                -- San Mateo Atenco
+    imagen           MEDIUMTEXT   NULL,                -- ilustración del boleto en base64 (sin archivos en el servidor)
+    imagen_tipo      VARCHAR(20)  NULL,                -- image/jpeg · image/png · image/webp
+    activo           TINYINT(1)   NOT NULL DEFAULT 1,  -- 0 = cerrado: no se emiten boletos y la cámara no deja pasar
+    fecha_registro   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_evento_acceso),
+    KEY ix_evento_acceso_fecha (activo, fecha)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS boleto (
+    id_boleto        INT       NOT NULL AUTO_INCREMENT,
+    evento_acceso_id INT       NOT NULL,
+    cuenta_id        INT       NOT NULL,              -- el alumno (la cuenta con la que entra la familia)
+    folio            INT       NOT NULL,              -- consecutivo por evento: 1, 2, 3…
+    token            CHAR(32)  NOT NULL,              -- 128 bits aleatorios en hexadecimal: lo que lleva el QR
+    fecha_emision    DATETIME  NOT NULL,
+    usado_en         DATETIME  NULL,                  -- la primera lectura válida (hora de México)
+    PRIMARY KEY (id_boleto),
+    UNIQUE KEY uq_boleto_token (token),
+    UNIQUE KEY uq_boleto_evento_cuenta (evento_acceso_id, cuenta_id),
+    UNIQUE KEY uq_boleto_evento_folio (evento_acceso_id, folio),
+    KEY ix_boleto_cuenta (cuenta_id),
+    CONSTRAINT fk_boleto_evento FOREIGN KEY (evento_acceso_id) REFERENCES evento_acceso (id_evento_acceso),
+    CONSTRAINT fk_boleto_cuenta FOREIGN KEY (cuenta_id) REFERENCES cuenta (id_cuenta) ON DELETE CASCADE   -- se va con el alumno
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS boleto_lectura (
+    id_lectura       INT          NOT NULL AUTO_INCREMENT,
+    evento_acceso_id INT          NOT NULL,
+    boleto_id        INT          NULL,               -- NULL = el código no es de ningún boleto
+    codigo           VARCHAR(64)  NULL,               -- lo que se leyó, solo si no era un boleto (recortado)
+    resultado        VARCHAR(20)  NOT NULL,           -- valido · usado · adeudo · baja · otro_evento · cerrado · invalido
+    cuenta_lector_id INT          NULL,               -- la cuenta del administrador que escaneó
+    fecha            DATETIME     NOT NULL,           -- hora de México
+    PRIMARY KEY (id_lectura),
+    KEY ix_lectura_evento (evento_acceso_id, fecha),
+    KEY ix_lectura_boleto (boleto_id),
+    CONSTRAINT fk_lectura_evento FOREIGN KEY (evento_acceso_id) REFERENCES evento_acceso (id_evento_acceso),
+    CONSTRAINT fk_lectura_boleto FOREIGN KEY (boleto_id) REFERENCES boleto (id_boleto) ON DELETE SET NULL  -- la lectura se queda en la bitácora
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+DELIMITER ;
+-- ######## pendiente/2026-12-14_boletos-qr/02_procedures_boletos.sql ########
+-- ============================================================================================
+-- Boletos con QR · procedures (2026-12-14). Generado desde webService/sql/sp/sp_boleto.sql y sp_padre.sql
+-- (copia en SqlNSC/ColegioDelBosque/sql/sp). Idempotente: DROP PROCEDURE IF EXISTS + CREATE.
+-- Requiere 01_tablas_boletos.sql. sp_padre.sql va completo: solo agrega sp_padre_boletos; los demás no cambian.
+-- ============================================================================================
+
+-- ──────────────────────────── sp_boleto.sql ────────────────────────────
+-- ============================================================
+-- Colegio del Bosque · Procedures de los boletos con QR (webService/controllers/BoletoController.php)
+-- Idempotente (DROP + CREATE). Antes: sp_sistema.sql y 2026-12-14_boletos_qr.sql (las tablas).
+--
+-- Un boleto por alumno y por evento; lo emite el portal de la familia (sp_padre_boletos, en sp_padre.sql).
+-- El QR solo lleva el token (32 caracteres aleatorios): nunca el Id del alumno ni el folio.
+-- Las fechas y horas llegan de PHP en hora de México (pHoy, pAhora): la base puede estar en UTC.
+--
+-- Adeudo = alguna COLEGIATURA (tipo 'colegiatura') NO pagada, ya vencida y con saldo (monto − descuento − abonado > 0).
+-- Los cobros de libros, la inscripción y cualquier otro cargo NO bloquean el boleto (regla de la usuaria, 2026-12-14).
+-- Es la misma regla en sp_padre_boletos: con adeudo la familia no ve su QR y la cámara no la deja pasar.
+-- ============================================================
+
+DELIMITER $$
+
+-- Los eventos con lo que llevan: boletos emitidos y entradas. La imagen no viaja aquí (sp_boleto_evento_foto).
+DROP PROCEDURE IF EXISTS sp_boleto_evento_listar $$
+CREATE PROCEDURE sp_boleto_evento_listar()
+SQL SECURITY INVOKER
+BEGIN
+    SELECT e.id_evento_acceso AS IdEvento, e.nombre AS Nombre, e.titulo AS Titulo,
+           DATE_FORMAT(e.fecha, '%Y-%m-%d') AS Fecha, DATE_FORMAT(e.hora, '%H:%i') AS Hora,
+           e.lugar AS Lugar, e.lugar_detalle AS LugarDetalle, e.activo AS Activo,
+           (e.imagen IS NOT NULL) AS TieneImagen,
+           (SELECT COUNT(*) FROM boleto b WHERE b.evento_acceso_id = e.id_evento_acceso) AS Emitidos,
+           (SELECT COUNT(*) FROM boleto b WHERE b.evento_acceso_id = e.id_evento_acceso AND b.usado_en IS NOT NULL) AS Entradas
+      FROM evento_acceso e
+     ORDER BY e.fecha DESC, e.id_evento_acceso DESC;
+END $$
+
+-- Alta de un evento. pImagen en base64 (NULL = sin imagen).
+DROP PROCEDURE IF EXISTS sp_boleto_evento_crear $$
+CREATE PROCEDURE sp_boleto_evento_crear(IN pNombre VARCHAR(80), IN pTitulo VARCHAR(120), IN pFecha DATE, IN pHora TIME,
+                                        IN pLugar VARCHAR(80), IN pLugarDetalle VARCHAR(80),
+                                        IN pImagen MEDIUMTEXT, IN pImagenTipo VARCHAR(20), IN pActivo TINYINT)
+SQL SECURITY INVOKER
+BEGIN
+    INSERT INTO evento_acceso (nombre, titulo, fecha, hora, lugar, lugar_detalle, imagen, imagen_tipo, activo)
+    VALUES (pNombre, pTitulo, pFecha, pHora, pLugar, pLugarDetalle, pImagen, pImagenTipo, pActivo);
+
+    SELECT LAST_INSERT_ID() AS Id;
+END $$
+
+-- Cambio de un evento. pImagen NULL = se queda la imagen que tenía. 'notfound' si no existe.
+DROP PROCEDURE IF EXISTS sp_boleto_evento_editar $$
+CREATE PROCEDURE sp_boleto_evento_editar(IN pIdEvento INT, IN pNombre VARCHAR(80), IN pTitulo VARCHAR(120), IN pFecha DATE,
+                                         IN pHora TIME, IN pLugar VARCHAR(80), IN pLugarDetalle VARCHAR(80),
+                                         IN pImagen MEDIUMTEXT, IN pImagenTipo VARCHAR(20), IN pActivo TINYINT)
+SQL SECURITY INVOKER
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM evento_acceso WHERE id_evento_acceso = pIdEvento) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'notfound:No se encontró el evento.';
+    END IF;
+
+    UPDATE evento_acceso
+       SET nombre = pNombre, titulo = pTitulo, fecha = pFecha, hora = pHora, lugar = pLugar, lugar_detalle = pLugarDetalle,
+           imagen = COALESCE(pImagen, imagen), imagen_tipo = IF(pImagen IS NULL, imagen_tipo, pImagenTipo),
+           activo = pActivo
+     WHERE id_evento_acceso = pIdEvento;
+
+    SELECT ROW_COUNT() AS Afectadas;
+END $$
+
+-- Baja de un evento: solo si todavía no tiene boletos ('en_uso' si ya tiene; mejor cerrarlo).
+DROP PROCEDURE IF EXISTS sp_boleto_evento_eliminar $$
+CREATE PROCEDURE sp_boleto_evento_eliminar(IN pIdEvento INT)
+SQL SECURITY INVOKER
+BEGIN
+    IF EXISTS (SELECT 1 FROM boleto WHERE evento_acceso_id = pIdEvento) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'en_uso:El evento ya tiene boletos emitidos. Ciérralo en lugar de eliminarlo.';
+    END IF;
+
+    DELETE FROM boleto_lectura WHERE evento_acceso_id = pIdEvento;
+    DELETE FROM evento_acceso WHERE id_evento_acceso = pIdEvento;
+
+    SELECT ROW_COUNT() AS Afectadas;
+END $$
+
+-- La ilustración de un evento (ninguna fila si no existe o no tiene).
+DROP PROCEDURE IF EXISTS sp_boleto_evento_foto $$
+CREATE PROCEDURE sp_boleto_evento_foto(IN pIdEvento INT)
+SQL SECURITY INVOKER
+BEGIN
+    SELECT imagen AS Imagen, imagen_tipo AS ImagenTipo
+      FROM evento_acceso
+     WHERE id_evento_acceso = pIdEvento AND imagen IS NOT NULL;
+END $$
+
+-- Valida un QR en la entrada de un evento y deja la lectura en la bitácora, pase o no.
+-- Resultado: valido (primera entrada: lo marca usado) · usado (ya entró) · adeudo · baja · otro_evento · cerrado · invalido.
+-- 'notfound' si el evento no existe. pIdUsuarioRegistra lo llena Command con la cuenta en sesión.
+DROP PROCEDURE IF EXISTS sp_boleto_validar $$
+CREATE PROCEDURE sp_boleto_validar(IN pIdEvento INT, IN pCodigo VARCHAR(255), IN pHoy DATE, IN pAhora DATETIME,
+                                   IN pIdUsuarioRegistra INT)
+SQL SECURITY INVOKER
+BEGIN
+    DECLARE vActivo TINYINT;
+    DECLARE vIdBoleto INT;
+    DECLARE vIdEventoBoleto INT;
+    DECLARE vIdCuenta INT;
+    DECLARE vUsadoEn DATETIME;
+    DECLARE vResultado VARCHAR(20);
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+
+    SELECT activo INTO vActivo FROM evento_acceso WHERE id_evento_acceso = pIdEvento;
+    IF vActivo IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'notfound:No se encontró el evento.';
+    END IF;
+
+    SELECT id_boleto, evento_acceso_id, cuenta_id, usado_en INTO vIdBoleto, vIdEventoBoleto, vIdCuenta, vUsadoEn
+      FROM boleto
+     WHERE token = pCodigo COLLATE utf8mb4_unicode_ci
+       FOR UPDATE;
+
+    IF vIdBoleto IS NULL THEN
+        SET vResultado = 'invalido';
+    ELSEIF vIdEventoBoleto <> pIdEvento THEN
+        SET vResultado = 'otro_evento';
+    ELSEIF vActivo = 0 THEN
+        SET vResultado = 'cerrado';
+    ELSEIF vUsadoEn IS NOT NULL THEN
+        SET vResultado = 'usado';
+    ELSEIF EXISTS (SELECT 1 FROM cuenta c JOIN status st ON st.id_status = c.status_id
+                    WHERE c.id_cuenta = vIdCuenta AND st.ambito = 'alumno' AND st.clave = 'baja') THEN
+        SET vResultado = 'baja';
+    ELSEIF EXISTS (SELECT 1
+                     FROM colegiatura col
+                     LEFT JOIN status st ON st.id_status = col.status_id
+                    WHERE col.cuenta_id = vIdCuenta
+                      AND col.tipo = 'colegiatura'                  -- solo colegiaturas: libros, inscripción y otros cargos no bloquean
+                      AND COALESCE(st.clave, 'pendiente') <> 'pagado'
+                      AND col.fecha_vencimiento < pHoy
+                      AND COALESCE(col.monto, 0) - col.descuento
+                          - (SELECT COALESCE(SUM(rr.monto), 0) FROM recibo rr WHERE rr.colegiatura_id = col.id_pago) > 0.009) THEN
+        SET vResultado = 'adeudo';
+    ELSE
+        SET vResultado = 'valido';
+        SET vUsadoEn = pAhora;
+        UPDATE boleto SET usado_en = pAhora WHERE id_boleto = vIdBoleto;
+    END IF;
+
+    INSERT INTO boleto_lectura (evento_acceso_id, boleto_id, codigo, resultado, cuenta_lector_id, fecha)
+    VALUES (pIdEvento, vIdBoleto, IF(vIdBoleto IS NULL, LEFT(pCodigo, 64), NULL), vResultado, NULLIF(pIdUsuarioRegistra, 0), pAhora);
+
+    COMMIT;
+
+    SELECT vResultado AS Resultado,
+           TRIM(CONCAT_WS(' ', u.nombre, u.paterno, u.materno)) AS Alumno, g.grado AS Grado, b.folio AS Folio,
+           DATE_FORMAT(vUsadoEn, '%Y-%m-%d %H:%i') AS UsadoEn, eb.nombre AS EventoBoleto,
+           (SELECT COUNT(*) FROM boleto x WHERE x.evento_acceso_id = pIdEvento AND x.usado_en IS NOT NULL) AS Entradas
+      FROM (SELECT 1) uno
+      LEFT JOIN boleto b         ON b.id_boleto = vIdBoleto
+      LEFT JOIN evento_acceso eb ON eb.id_evento_acceso = b.evento_acceso_id
+      LEFT JOIN cuenta c         ON c.id_cuenta = b.cuenta_id
+      LEFT JOIN usuario u        ON u.id_usuario = c.usuario_id
+      LEFT JOIN grupo g          ON g.id_grupo = c.grupo_id;
+END $$
+
+-- Las últimas 200 lecturas de un evento, la más reciente primero, con el alumno del boleto (si era uno).
+DROP PROCEDURE IF EXISTS sp_boleto_lecturas $$
+CREATE PROCEDURE sp_boleto_lecturas(IN pIdEvento INT)
+SQL SECURITY INVOKER
+BEGIN
+    SELECT l.id_lectura AS IdLectura, DATE_FORMAT(l.fecha, '%Y-%m-%d %H:%i:%s') AS Fecha, l.resultado AS Resultado,
+           b.folio AS Folio, TRIM(CONCAT_WS(' ', u.nombre, u.paterno, u.materno)) AS Alumno, g.grado AS Grado,
+           TRIM(CONCAT_WS(' ', ul.nombre, ul.paterno)) AS Lector
+      FROM boleto_lectura l
+      LEFT JOIN boleto b   ON b.id_boleto = l.boleto_id
+      LEFT JOIN cuenta c   ON c.id_cuenta = b.cuenta_id
+      LEFT JOIN usuario u  ON u.id_usuario = c.usuario_id
+      LEFT JOIN grupo g    ON g.id_grupo = c.grupo_id
+      LEFT JOIN cuenta cl  ON cl.id_cuenta = l.cuenta_lector_id
+      LEFT JOIN usuario ul ON ul.id_usuario = cl.usuario_id
+     WHERE l.evento_acceso_id = pIdEvento
+     ORDER BY l.id_lectura DESC
+     LIMIT 200;
+END $$
+
+DELIMITER ;
+
+-- ──────────────────────────── sp_padre.sql ────────────────────────────
+-- ============================================================
+-- Colegio del Bosque · Procedures del portal del alumno/padre (webService/controllers/PadreController.php)
+-- Idempotente (DROP + CREATE). Antes: sp_sistema.sql
+--
+-- Todo se busca por el usuario en sesión (cuenta con permiso 3): nadie ve la información de otro alumno.
+-- Sus pagos salen de sp_colegiatura_listar (sp_colegiatura.sql), los mismos que ve el administrador.
+-- ============================================================
+
+DELIMITER $$
+
+-- La cuenta del alumno en sesión, con su grupo y los correos de sus tutores (encriptados). Ninguna fila si no tiene.
+DROP PROCEDURE IF EXISTS sp_padre_cuenta $$
+CREATE PROCEDURE sp_padre_cuenta(IN pIdUsuario INT)
+SQL SECURITY INVOKER
+BEGIN
+    SELECT c.id_cuenta AS IdCuenta, c.grupo_id AS IdGrupo, g.grado AS Grado,
+           c.correo_tutor AS CorreoTutor, c.correo_tutor2 AS CorreoTutor2
+      FROM cuenta c
+      LEFT JOIN grupo g ON g.id_grupo = c.grupo_id
+     WHERE c.usuario_id = pIdUsuario AND c.permiso_id = 3
+     LIMIT 1;
+END $$
+
+-- Las calificaciones del alumno en cada materia de su grupo, del ciclo indicado (las que no tiene salen vacías).
+DROP PROCEDURE IF EXISTS sp_padre_calificaciones $$
+CREATE PROCEDURE sp_padre_calificaciones(IN pIdCuenta INT, IN pIdGrupo INT, IN pIdCiclo INT)
+SQL SECURITY INVOKER
+BEGIN
+    SELECT m.nombre AS Materia, cal.p1 AS P1, cal.p2 AS P2, cal.p3 AS P3, cal.calif_final AS CalifFinal, cal.reporte AS Reporte
+      FROM grupo_materia gm
+      JOIN materia m ON m.id_materia = gm.id_materia
+      LEFT JOIN calificacion cal ON cal.materia_id = m.id_materia AND cal.cuenta_id = pIdCuenta AND cal.ciclo_id = pIdCiclo
+     WHERE gm.id_grupo = pIdGrupo
+     ORDER BY m.nombre;
+END $$
+
+-- Los correos (ya encriptados; NULL = sin correo) a donde llega el reporte semanal del alumno en sesión.
+DROP PROCEDURE IF EXISTS sp_padre_guardar_correos $$
+CREATE PROCEDURE sp_padre_guardar_correos(IN pIdUsuario INT, IN pCorreoTutor VARCHAR(255), IN pCorreoTutor2 VARCHAR(255))
+SQL SECURITY INVOKER
+BEGIN
+    UPDATE cuenta SET correo_tutor = pCorreoTutor, correo_tutor2 = pCorreoTutor2
+     WHERE usuario_id = pIdUsuario AND permiso_id = 3;
+
+    SELECT ROW_COUNT() AS Afectadas;
+END $$
+
+-- Los boletos del alumno para los eventos abiertos que no han pasado (pHoy y pAhora en hora de México).
+-- Si no tiene adeudo ni está de baja, le emite el que le falte: folio consecutivo del evento y token aleatorio.
+-- Con adeudo o de baja no se emite nada y el token sale NULL (la familia no ve su QR). Estado: listo · usado · adeudo · baja.
+-- Adeudo: la misma regla de sp_boleto_validar (sp_boleto.sql): solo colegiaturas vencidas; libros e inscripción no bloquean.
+DROP PROCEDURE IF EXISTS sp_padre_boletos $$
+CREATE PROCEDURE sp_padre_boletos(IN pIdCuenta INT, IN pHoy DATE, IN pAhora DATETIME)
+SQL SECURITY INVOKER
+BEGIN
+    DECLARE vAdeudo TINYINT DEFAULT 0;
+    DECLARE vBaja TINYINT DEFAULT 0;
+    DECLARE vEventos INT;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    SET vBaja = EXISTS (SELECT 1 FROM cuenta c JOIN status st ON st.id_status = c.status_id
+                         WHERE c.id_cuenta = pIdCuenta AND st.ambito = 'alumno' AND st.clave = 'baja');
+    SET vAdeudo = EXISTS (SELECT 1
+                            FROM colegiatura col
+                            LEFT JOIN status st ON st.id_status = col.status_id
+                           WHERE col.cuenta_id = pIdCuenta
+                             AND col.tipo = 'colegiatura'                  -- solo colegiaturas: libros, inscripción y otros cargos no bloquean
+                             AND COALESCE(st.clave, 'pendiente') <> 'pagado'
+                             AND col.fecha_vencimiento < pHoy
+                             AND COALESCE(col.monto, 0) - col.descuento
+                                 - (SELECT COALESCE(SUM(rr.monto), 0) FROM recibo rr WHERE rr.colegiatura_id = col.id_pago) > 0.009);
+
+    IF vBaja = 0 AND vAdeudo = 0 THEN
+        START TRANSACTION;
+        -- Bloquea los eventos abiertos: dos familias a la vez no pueden tomar el mismo folio.
+        SELECT COUNT(*) INTO vEventos FROM evento_acceso WHERE activo = 1 AND fecha >= pHoy FOR UPDATE;
+
+        INSERT INTO boleto (evento_acceso_id, cuenta_id, folio, token, fecha_emision)
+        SELECT e.id_evento_acceso, pIdCuenta,
+               COALESCE((SELECT MAX(b2.folio) FROM boleto b2 WHERE b2.evento_acceso_id = e.id_evento_acceso), 0) + 1,
+               LOWER(HEX(RANDOM_BYTES(16))), pAhora
+          FROM evento_acceso e
+         WHERE e.activo = 1 AND e.fecha >= pHoy
+           AND NOT EXISTS (SELECT 1 FROM boleto b WHERE b.evento_acceso_id = e.id_evento_acceso AND b.cuenta_id = pIdCuenta);
+        COMMIT;
+    END IF;
+
+    SELECT e.id_evento_acceso AS IdEvento, e.nombre AS Nombre, e.titulo AS Titulo,
+           DATE_FORMAT(e.fecha, '%Y-%m-%d') AS Fecha, DATE_FORMAT(e.hora, '%H:%i') AS Hora,
+           e.lugar AS Lugar, e.lugar_detalle AS LugarDetalle, (e.imagen IS NOT NULL) AS TieneImagen,
+           TRIM(CONCAT_WS(' ', u.nombre, u.paterno, u.materno)) AS Alumno, g.grado AS Grado,
+           IF(vBaja = 1 OR vAdeudo = 1, NULL, b.folio) AS Folio,
+           IF(vBaja = 1 OR vAdeudo = 1, NULL, b.token) AS Token,
+           DATE_FORMAT(b.usado_en, '%Y-%m-%d %H:%i') AS UsadoEn,
+           CASE WHEN vBaja = 1 THEN 'baja' WHEN vAdeudo = 1 THEN 'adeudo'
+                WHEN b.usado_en IS NOT NULL THEN 'usado' ELSE 'listo' END AS Estado
+      FROM evento_acceso e
+      JOIN cuenta c       ON c.id_cuenta = pIdCuenta
+      JOIN usuario u      ON u.id_usuario = c.usuario_id
+      LEFT JOIN grupo g   ON g.id_grupo = c.grupo_id
+      LEFT JOIN boleto b  ON b.evento_acceso_id = e.id_evento_acceso AND b.cuenta_id = pIdCuenta
+     WHERE e.activo = 1 AND e.fecha >= pHoy
+     ORDER BY e.fecha, e.id_evento_acceso;
+END $$
+
+DELIMITER ;
+
+
+DELIMITER ;
+-- ######## pendiente/2026-12-14_boletos-qr/03_catalogo_semilla.sql ########
+-- ============================================================================================
+-- Boletos con QR · catálogo de permisos (2026-12-14). GENERADO por apiService/tools/catalogo/generar_semilla.php
+-- (copia de webService/sql/catalogo/02_catalogo.sql). Registra el componente boleto (eventos y cámara) y
+-- padre/boletos; lo demás queda igual. Se puede correr cuantas veces se quiera.
+-- ============================================================================================
+-- ============================================================================================
+-- Semilla del catálogo de permisos. GENERADA por apiService/tools/catalogo/generar_semilla.php
+-- 2026-12-14 22:58 · NO editar a mano: cambiar el código o apiService/tools/catalogo/ajustes.php y regenerar.
+-- Requiere: las tablas y procedures del catálogo (01_tablas_catalogo.sql y sp_catalogo.sql)
+-- Huella: 067043b6d77ff8e955e81477db981d458c74a30966dc08d3636903d5b95b6e3c
+-- Sin information_schema (phpMyAdmin #1109). Se puede correr más de una vez.
+-- ============================================================================================
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CALL sp_objeto_registrar(Componente, Clase, Tipo, Padre, Clave, Nombre, Icono, Orden, SoloPost, Acceso, Sensible, PaginaAnterior, IdUsuarioRegistra, IdUsuarioCambia)
+-- Desde la terminal no hay Command que llene la auditoría: se pasa 0 (sistema) explícito.
+
+-- Componentes: qué archivo, módulo y base atiende cada uno (el router los carga desde aquí)
+CALL sp_componente_registrar('alumno', 'AlumnoController', 'webService/controllers/AlumnoController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('auth', 'AuthController', 'webService/controllers/AuthController.php', 'sitio', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('boleto', 'BoletoController', 'webService/controllers/BoletoController.php', 'eventos', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('calificacion', 'CalificacionController', 'webService/controllers/CalificacionController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('ciclo', 'CicloController', 'webService/controllers/CicloController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('colegiatura', 'ColegiaturaController', 'webService/controllers/ColegiaturaController.php', 'pagos', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('contacto', 'ContactoController', 'webService/controllers/ContactoController.php', 'sitio', 'ninguna', 'portal', 0, 0);
+CALL sp_componente_registrar('cuenta', 'CuentaController', 'webService/controllers/CuentaController.php', 'sistema', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('dashboard', 'DashboardController', 'webService/controllers/DashboardController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('desarrollador', 'DesarrolladorController', 'webService/controllers/DesarrolladorController.php', 'sistema', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('docente', 'DocenteController', 'webService/controllers/DocenteController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('esquemapago', 'EsquemaPagoController', 'webService/controllers/EsquemaPagoController.php', 'pagos', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('grupo', 'GrupoController', 'webService/controllers/GrupoController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('maestro', 'MaestroController', 'webService/controllers/MaestroController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('materia', 'MateriaController', 'webService/controllers/MateriaController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('padre', 'PadreController', 'webService/controllers/PadreController.php', 'padre', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('perfilacceso', 'PerfilAccesoController', 'webService/controllers/PerfilAccesoController.php', 'sistema', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('recibo', 'ReciboController', 'webService/controllers/ReciboController.php', 'pagos', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('reportecolumna', 'ReporteColumnaController', 'webService/controllers/ReporteColumnaController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('reporte', 'ReporteController', 'webService/controllers/ReporteController.php', 'escolar', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('tablas', 'TablasController', 'webService/controllers/TablasController.php', 'sistema', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('tipodescuento', 'TipoDescuentoController', 'webService/controllers/TipoDescuentoController.php', 'pagos', 'principal', 'portal', 0, 0);
+CALL sp_componente_registrar('tiporecibo', 'TipoReciboController', 'webService/controllers/TipoReciboController.php', 'pagos', 'principal', 'portal', 0, 0);
+
+-- Grupos
+CALL sp_objeto_registrar('', '', 1, '', 'escolar', 'Control escolar', 'school', 10, 0, 'sesion', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('', '', 1, '', 'pagos', 'Pagos', 'payments', 20, 0, 'sesion', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('', '', 1, '', 'eventos', 'Eventos', 'confirmation_number', 25, 0, 'sesion', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('', '', 1, '', 'padre', 'Familias', 'family_restroom', 30, 0, 'sesion', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('', '', 1, '', 'sistema', 'Sistema', 'settings', 40, 0, 'sesion', 0, NULL, 0, 0);
+
+-- Vistas
+CALL sp_objeto_registrar('alumno', 'AlumnoController', 2, 'escolar', 'index', 'Alumnos', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('auth', 'AuthController', 2, '', 'entrar', '', '', 10, 0, 'publico', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 2, 'eventos', 'index', 'Eventos y boletos', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 2, 'eventos', 'escaner', 'Validar boletos (cámara)', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('calificacion', 'CalificacionController', 2, 'escolar', 'index', 'Calificaciones', '', 70, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('ciclo', 'CicloController', 2, 'escolar', 'index', 'Ciclo escolar', '', 60, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('colegiatura', 'ColegiaturaController', 2, 'pagos', 'index', 'Colegiaturas', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('contacto', 'ContactoController', 2, '', 'index', '', '', 10, 0, 'publico', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('cuenta', 'CuentaController', 2, 'sistema', 'index', 'Cuentas', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('dashboard', 'DashboardController', 2, 'escolar', 'index', 'Panel del administrador', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('desarrollador', 'DesarrolladorController', 2, 'sistema', 'index', 'Panel del desarrollador', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('docente', 'DocenteController', 2, 'escolar', 'index', 'Maestros', '', 30, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('esquemapago', 'EsquemaPagoController', 2, 'pagos', 'index', 'Esquemas de pago', '', 30, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('grupo', 'GrupoController', 2, 'escolar', 'index', 'Grupos', '', 40, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('maestro', 'MaestroController', 2, 'escolar', 'index', 'Panel del maestro', '', 12, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('materia', 'MateriaController', 2, 'escolar', 'index', 'Materias', '', 50, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('padre', 'PadreController', 2, 'padre', 'index', 'Panel de la familia', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('perfilacceso', 'PerfilAccesoController', 2, 'sistema', 'index', 'Perfiles y permisos', '', 30, 0, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('recibo', 'ReciboController', 2, 'pagos', 'index', 'Recibos', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('recibo', 'ReciboController', 2, 'index', 'imprimir', 'Imprimir', '', 50, 0, 'sesion', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reportecolumna', 'ReporteColumnaController', 2, 'escolar', 'index', 'Columnas del reporte', '', 90, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 2, 'escolar', 'index', 'Reporte semanal', '', 80, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tablas', 'TablasController', 2, 'sistema', 'index', 'Tablas', '', 40, 0, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('tipodescuento', 'TipoDescuentoController', 2, 'pagos', 'index', 'Tipos de descuento', '', 50, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tiporecibo', 'TipoReciboController', 2, 'pagos', 'index', 'Tipos de recibo', '', 40, 0, 'perfil', 0, NULL, 0, 0);
+
+-- Métodos
+CALL sp_objeto_registrar('alumno', 'AlumnoController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('alumno', 'AlumnoController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('alumno', 'AlumnoController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('alumno', 'AlumnoController', 3, 'index', 'enviarMatricula', 'Enviar matricula', '', 40, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('auth', 'AuthController', 3, '', 'salir', 'Salir', '', 20, 0, 'publico', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 3, 'index', 'foto', 'Foto', '', 40, 0, 'sesion', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 3, 'escaner', 'validar', 'Validar', '', 50, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('boleto', 'BoletoController', 3, 'index', 'listarLecturas', 'Listar lecturas', '', 60, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('calificacion', 'CalificacionController', 3, 'index', 'contexto', 'Contexto', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('calificacion', 'CalificacionController', 3, 'index', 'listar', 'Listar', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('calificacion', 'CalificacionController', 3, 'index', 'guardar', 'Guardar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('ciclo', 'CicloController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('ciclo', 'CicloController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('ciclo', 'CicloController', 3, 'index', 'activar', 'Activar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('ciclo', 'CicloController', 3, 'index', 'eliminar', 'Eliminar', '', 40, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('colegiatura', 'ColegiaturaController', 3, 'index', 'catalogos', 'Catalogos', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('colegiatura', 'ColegiaturaController', 3, 'index', 'listar', 'Listar', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('colegiatura', 'ColegiaturaController', 3, 'index', 'pagar', 'Pagar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('colegiatura', 'ColegiaturaController', 3, 'index', 'descuento', 'Descuento', '', 40, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('colegiatura', 'ColegiaturaController', 3, 'index', 'recargo', 'Recargo', '', 50, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('colegiatura', 'ColegiaturaController', 3, 'index', 'eliminar', 'Eliminar', '', 60, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('contacto', 'ContactoController', 3, 'index', 'enviar', 'Enviar', '', 20, 1, 'publico', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('cuenta', 'CuentaController', 3, 'index', 'catalogos', 'Catalogos', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('cuenta', 'CuentaController', 3, 'index', 'listar', 'Listar', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('cuenta', 'CuentaController', 3, 'index', 'guardar', 'Guardar', '', 30, 1, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('cuenta', 'CuentaController', 3, 'index', 'perfiles', 'Perfiles', '', 40, 1, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('cuenta', 'CuentaController', 3, 'index', 'eliminar', 'Eliminar', '', 50, 1, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('dashboard', 'DashboardController', 3, 'index', 'resumen', 'Resumen', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('docente', 'DocenteController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('docente', 'DocenteController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('docente', 'DocenteController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('esquemapago', 'EsquemaPagoController', 3, 'index', 'catalogos', 'Catalogos', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('esquemapago', 'EsquemaPagoController', 3, 'index', 'listar', 'Listar', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('esquemapago', 'EsquemaPagoController', 3, 'index', 'desglose', 'Desglose', '', 30, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('esquemapago', 'EsquemaPagoController', 3, 'index', 'guardar', 'Guardar', '', 40, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('esquemapago', 'EsquemaPagoController', 3, 'index', 'eliminar', 'Eliminar', '', 50, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('esquemapago', 'EsquemaPagoController', 3, 'index', 'aplicar', 'Aplicar', '', 60, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('grupo', 'GrupoController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('grupo', 'GrupoController', 3, 'index', 'detalle', 'Detalle', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('grupo', 'GrupoController', 3, 'index', 'guardar', 'Guardar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('grupo', 'GrupoController', 3, 'index', 'eliminar', 'Eliminar', '', 40, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('materia', 'MateriaController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('materia', 'MateriaController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('materia', 'MateriaController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('padre', 'PadreController', 3, 'index', 'resumen', 'Resumen', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('padre', 'PadreController', 3, 'index', 'guardarCorreos', 'Guardar correos', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('padre', 'PadreController', 3, 'index', 'boletos', 'Boletos', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('perfilacceso', 'PerfilAccesoController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('perfilacceso', 'PerfilAccesoController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('perfilacceso', 'PerfilAccesoController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('perfilacceso', 'PerfilAccesoController', 3, 'index', 'objetos', 'Objetos', '', 40, 1, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('recibo', 'ReciboController', 3, 'index', 'catalogos', 'Catalogos', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('recibo', 'ReciboController', 3, 'index', 'listar', 'Listar', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('recibo', 'ReciboController', 3, 'index', 'guardar', 'Guardar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('recibo', 'ReciboController', 3, 'index', 'eliminar', 'Eliminar', '', 40, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reportecolumna', 'ReporteColumnaController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reportecolumna', 'ReporteColumnaController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reportecolumna', 'ReporteColumnaController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, '', 'grupos', 'Grupos', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, 'index', 'contexto', 'Contexto', '', 20, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, 'index', 'semana', 'Semana', '', 30, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, 'index', 'clase', 'Clase', '', 40, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, 'index', 'guardarClase', 'Guardar clase', '', 50, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, 'index', 'eliminarClase', 'Eliminar clase', '', 60, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, 'index', 'vistaPrevia', 'Vista previa', '', 70, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('reporte', 'ReporteController', 3, 'index', 'enviar', 'Enviar', '', 80, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tablas', 'TablasController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('tablas', 'TablasController', 3, 'index', 'ver', 'Ver', '', 20, 0, 'perfil', 1, NULL, 0, 0);
+CALL sp_objeto_registrar('tipodescuento', 'TipoDescuentoController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tipodescuento', 'TipoDescuentoController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tipodescuento', 'TipoDescuentoController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tiporecibo', 'TipoReciboController', 3, 'index', 'listar', 'Listar', '', 10, 0, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tiporecibo', 'TipoReciboController', 3, 'index', 'guardar', 'Guardar', '', 20, 1, 'perfil', 0, NULL, 0, 0);
+CALL sp_objeto_registrar('tiporecibo', 'TipoReciboController', 3, 'index', 'eliminar', 'Eliminar', '', 30, 1, 'perfil', 0, NULL, 0, 0);
+
+-- Usos (una vista que llama métodos de otro lugar)
+CALL sp_objeto_uso_registrar('alumno', 'index', 'grupo', 'listar', 0);
+CALL sp_objeto_uso_registrar('docente', 'index', 'grupo', 'listar', 0);
+CALL sp_objeto_uso_registrar('grupo', 'index', 'ciclo', 'listar', 0);
+CALL sp_objeto_uso_registrar('grupo', 'index', 'materia', 'listar', 0);
+CALL sp_objeto_uso_registrar('boleto', 'escaner', 'boleto', 'listar', 0);
+CALL sp_objeto_uso_registrar('boleto', 'escaner', 'boleto', 'listarLecturas', 0);
+
+-- Lo que ya no está en el código queda inactivo (no se borra: conserva sus asignaciones)
+CALL sp_objeto_retirar('[":escolar",":pagos",":eventos",":padre",":sistema","alumno:index","auth:entrar","boleto:index","boleto:escaner","calificacion:index","ciclo:index","colegiatura:index","contacto:index","cuenta:index","dashboard:index","desarrollador:index","docente:index","esquemapago:index","grupo:index","maestro:index","materia:index","padre:index","perfilacceso:index","recibo:index","recibo:imprimir","reportecolumna:index","reporte:index","tablas:index","tipodescuento:index","tiporecibo:index","alumno:listar","alumno:guardar","alumno:eliminar","alumno:enviarMatricula","auth:salir","boleto:listar","boleto:guardar","boleto:eliminar","boleto:foto","boleto:validar","boleto:listarLecturas","calificacion:contexto","calificacion:listar","calificacion:guardar","ciclo:listar","ciclo:guardar","ciclo:activar","ciclo:eliminar","colegiatura:catalogos","colegiatura:listar","colegiatura:pagar","colegiatura:descuento","colegiatura:recargo","colegiatura:eliminar","contacto:enviar","cuenta:catalogos","cuenta:listar","cuenta:guardar","cuenta:perfiles","cuenta:eliminar","dashboard:resumen","docente:listar","docente:guardar","docente:eliminar","esquemapago:catalogos","esquemapago:listar","esquemapago:desglose","esquemapago:guardar","esquemapago:eliminar","esquemapago:aplicar","grupo:listar","grupo:detalle","grupo:guardar","grupo:eliminar","materia:listar","materia:guardar","materia:eliminar","padre:resumen","padre:guardarCorreos","padre:boletos","perfilacceso:listar","perfilacceso:guardar","perfilacceso:eliminar","perfilacceso:objetos","recibo:catalogos","recibo:listar","recibo:guardar","recibo:eliminar","reportecolumna:listar","reportecolumna:guardar","reportecolumna:eliminar","reporte:grupos","reporte:contexto","reporte:semana","reporte:clase","reporte:guardarClase","reporte:eliminarClase","reporte:vistaPrevia","reporte:enviar","tablas:listar","tablas:ver","tipodescuento:listar","tipodescuento:guardar","tipodescuento:eliminar","tiporecibo:listar","tiporecibo:guardar","tiporecibo:eliminar"]', 'portal', 0);
+
+-- Versión cargada (+ su renglón en BitacoraPermisos)
+CALL sp_catalogo_version_registrar('067043b6d77ff8e955e81477db981d458c74a30966dc08d3636903d5b95b6e3c', 107, 'semilla', 0);
+
+
+DELIMITER ;
+-- ######## pendiente/2026-12-14_boletos-qr/04_permisos_boletos.sql ########
+-- ============================================================================================
+-- Boletos con QR · permisos (2026-12-14). Va DESPUÉS de 03_catalogo_semilla.sql (que registra boleto/* y padre/boletos).
+--
+--   Administrador  Eventos y boletos (boleto/index) y la cámara (boleto/escaner), con todo lo que cuelga de ellas
+--   Padre          padre/boletos ya entra solo: cuelga de padre/index, que el perfil ya concede. Se concede aquí
+--                  también por si el perfil se armó a mano.
+--
+-- Se puede correr dos veces (INSERT IGNORE). No quita nada que alguien haya concedido a mano.
+-- ============================================================================================
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO PerfilObjeto (IdPerfil, IdObjeto)
+SELECT p.IdPerfil, o.IdObjeto
+  FROM Perfiles p
+  JOIN Componentes c ON c.Clave = 'boleto'
+  JOIN Objetos o     ON o.IdComponente = c.IdComponente AND o.Activo = 1 AND o.IdTipoObjeto IN (2, 3)
+                    AND o.Acceso = 'perfil'
+ WHERE p.Nombre = 'Administrador';
+
+INSERT IGNORE INTO PerfilObjeto (IdPerfil, IdObjeto)
+SELECT p.IdPerfil, o.IdObjeto
+  FROM Perfiles p
+  JOIN Componentes c ON c.Clave = 'padre'
+  JOIN Objetos o     ON o.IdComponente = c.IdComponente AND o.Activo = 1 AND o.Clave = 'boletos'
+ WHERE p.Nombre = 'Padre'
+   AND EXISTS (SELECT 1 FROM PerfilObjeto po JOIN Objetos v ON v.IdObjeto = po.IdObjeto
+                WHERE po.IdPerfil = p.IdPerfil AND v.IdComponente = c.IdComponente AND v.Clave = 'index');
+
+-- Un renglón en la bitácora: cambia la revisión y cada sesión vuelve a pedir su menú.
+INSERT INTO BitacoraPermisos (Accion, Detalle)
+VALUES ('semilla.boletos', JSON_OBJECT('perfiles', JSON_ARRAY('Administrador', 'Padre'), 'componente', 'boleto'));
 
 
 DELIMITER ;
