@@ -288,10 +288,13 @@ $img = $base . '/webService/wwwroot/img';
         let colaWa = [], posWa = 0;
 
         function mensajeWa(a) {
-            const portal = location.origin + (window.BASE_URL || '') + '/auth/entrar';
-            return `Hola, le escribimos del Colegio del Bosque.\n\nLa matrícula de ${a.Nombre} ${a.Paterno} es: *${a.Matricula}*\n\n`
-                 + `Con ella puede entrar al portal de familias para ver calificaciones, pagos y boletos: ${portal}\n\n`
-                 + 'La matrícula es personal, por favor no la comparta.';
+            const sitio = location.host + (window.BASE_URL || '');
+            return 'Hola, le escribimos del *Colegio del Bosque*.\n\n'
+                 + `*Ingresa* al portal de alumnos con esta matrícula:\n*${a.Matricula}*\n\n`
+                 + `1. Entra a ${sitio}\n`
+                 + '2. Toca *"Portal de alumnos"*\n'
+                 + `3. Escribe la matrícula de *${a.Nombre} ${a.Paterno}*\n\n`
+                 + 'Ahí puedes ver calificaciones, pagos y boletos. La matrícula es personal; no la compartas.';
         }
 
         function abrirFilaWa() {
