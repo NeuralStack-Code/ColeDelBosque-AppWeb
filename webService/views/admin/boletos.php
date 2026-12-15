@@ -21,6 +21,11 @@ $img = $base . '/webService/wwwroot/img';
     .btn-chico { padding: .45em .9em; font-size: .82rem; }
     .fam-wa { background: #128c4a; border-color: #128c4a; }
     .fam-wa.hecho { background: #dcfce7; border-color: #dcfce7; color: #15803d; }
+    .fam-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+                padding: 14px 16px; margin: 0 0 14px; border-radius: 14px; background: #eef8f1; border: 1px solid #c9ebd5; }
+    .fam-fila-info { display: flex; flex-direction: column; gap: 2px; }
+    .fam-fila-avance { font-size: .8rem; font-weight: 700; color: var(--texto-suave); }
+    .fam-fila-btns { display: flex; flex-wrap: wrap; gap: 8px; }
     .badge-estatus.vencido { background: #fee2e2; color: #b91c1c; text-transform: none; }
     .admin-cab .cab-btns { display: flex; flex-wrap: wrap; gap: 10px; }
     .admin-cab .cab-btns .btn { display: inline-flex; align-items: center; gap: 8px; }
@@ -135,6 +140,19 @@ $img = $base . '/webService/wwwroot/img';
             <div class="filtros fam-filtros">
                 <div class="f"><label for="famGrupo">Grupo</label><select id="famGrupo"><option value="">Todos</option></select></div>
                 <p class="fam-resumen" id="famResumen"></p>
+                <div class="f-btns"><button type="button" class="btn btn-primario fam-wa" id="famFilaBtn" onclick="iniciarFilaBoletos()">Enviar en fila</button></div>
+            </div>
+            <div class="fam-fila" id="famFila" hidden>
+                <div class="fam-fila-info">
+                    <span class="fam-fila-avance" id="famFilaAvance"></span>
+                    <strong id="famFilaNombre"></strong>
+                    <span id="famFilaTel"></span>
+                </div>
+                <div class="fam-fila-btns">
+                    <button type="button" class="btn btn-fantasma btn-chico" onclick="terminarFilaBoletos()">Terminar</button>
+                    <button type="button" class="btn btn-fantasma btn-chico" onclick="moverFilaBoletos()">Saltar</button>
+                    <button type="button" class="btn btn-primario btn-chico fam-wa" id="famFilaEnviar" onclick="enviarFilaBoletos()">Enviar</button>
+                </div>
             </div>
             <div class="tabla-scroll">
                 <table class="tabla">
@@ -298,14 +316,17 @@ $img = $base . '/webService/wwwroot/img';
         // en la computadora se copia la imagen, se abre el chat con el mensaje escrito y ahí se pega (Ctrl+V).
         const modalFamilias = document.getElementById('modalFamilias');
         const famGrupo = document.getElementById('famGrupo');
-        const puedeCompartir = (() => {
+        // Compartir (hoja de compartir del sistema) solo en celular; en la computadora se copia la imagen y se abre el chat.
+        const esCelular = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const puedeCompartir = esCelular && (() => {
             try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob()], 'b.png', { type: 'image/png' })] }); }
             catch { return false; }
         })();
         let familias = [];
         const enviados = new Set();   // "IdCuenta-tel" ya mandados en esta pantalla (solo para marcar el avance)
 
-        famGrupo.addEventListener('change', pintarFamilias);
+        famGrupo.addEventListener('change', () => { terminarFilaBoletos(); pintarFamilias(); });
+        modalFamilias.addEventListener('close', terminarFilaBoletos);
 
         async function verFamilias(ev) {
             document.getElementById('familiasTitulo').textContent = 'Boletos por familia · ' + ev.Nombre;
@@ -361,6 +382,41 @@ $img = $base . '/webService/wwwroot/img';
             });
         }
 
+        // Envío en fila: recorre las familias con boleto y WhatsApp del filtro actual (un renglón por número),
+        // saltándose las que ya se mandaron en esta pantalla. Cada "Enviar" abre su chat y copia (o comparte) su boleto.
+        let filaBoletos = [], posFila = 0;
+
+        function iniciarFilaBoletos() {
+            filaBoletos = familias
+                .filter(f => f.Token && (!famGrupo.value || String(f.IdGrupo) === famGrupo.value))
+                .flatMap(f => [f.TelefonoTutor, f.TelefonoTutor2].filter(Boolean).map(tel => ({ f, tel })))
+                .filter(x => !enviados.has(x.f.IdCuenta + '-' + x.tel));
+            if (!filaBoletos.length) { window.notify('warning', 'No quedan familias con boleto y WhatsApp por mandar en este filtro.'); return; }
+            posFila = 0;
+            document.getElementById('famFila').hidden = false;
+            pintarFilaBoletos();
+        }
+
+        function pintarFilaBoletos() {
+            const fin = posFila >= filaBoletos.length;
+            document.getElementById('famFilaAvance').textContent = fin ? `Listo: ${filaBoletos.length} de ${filaBoletos.length}` : `${posFila + 1} de ${filaBoletos.length}`;
+            document.getElementById('famFilaNombre').textContent = fin ? 'Ya no quedan familias en la fila.' : `${filaBoletos[posFila].f.Alumno} · ${filaBoletos[posFila].f.Grado || ''}`;
+            document.getElementById('famFilaTel').textContent = fin ? '' : telBonito(filaBoletos[posFila].tel);
+            const btn = document.getElementById('famFilaEnviar');
+            btn.disabled = fin;
+            btn.textContent = puedeCompartir ? 'Compartir boleto' : 'Abrir WhatsApp y copiar boleto';
+        }
+
+        function moverFilaBoletos() { posFila = Math.min(posFila + 1, filaBoletos.length); pintarFilaBoletos(); }
+        function terminarFilaBoletos() { document.getElementById('famFila').hidden = true; filaBoletos = []; }
+
+        async function enviarFilaBoletos() {
+            if (posFila >= filaBoletos.length) return;
+            const { f, tel } = filaBoletos[posFila];
+            const ok = await mandarBoleto(f, tel, document.getElementById('famFilaEnviar'));
+            if (ok) moverFilaBoletos(); else pintarFilaBoletos();
+        }
+
         function mensajeBoleto(f) {
             const [dia, fecha] = Boleto.fecha(f.Fecha);
             const cuando = [dia && `${dia} ${fecha}`, f.Hora && Boleto.hora(f.Hora)].filter(Boolean).join(', ');
@@ -391,8 +447,10 @@ $img = $base . '/webService/wwwroot/img';
                         : `Boleto de ${esc(f.Alumno)} descargado: adjúntalo en el chat desde tus descargas.`);
                 }
                 enviados.add(f.IdCuenta + '-' + tel);
+                return true;
             } catch (e) {
                 if (e?.name !== 'AbortError') window.notify('error', 'No se pudo preparar el boleto. Intenta de nuevo.');
+                return false;
             } finally {
                 boton.disabled = false;
                 pintarFamilias();
