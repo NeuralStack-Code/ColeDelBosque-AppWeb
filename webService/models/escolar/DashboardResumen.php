@@ -8,4 +8,6 @@ class DashboardResumen extends Model
     public float $Saldo           = 0.0;   // ingresos menos gastos de los recibos
     public int   $PagosPendientes = 0;
     public int   $PagosPagados    = 0;
+    public int    $IdCiclo        = 0;    // el ciclo activo (0 si no hay)
+    public string $Ciclo          = '';
 }

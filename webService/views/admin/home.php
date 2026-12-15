@@ -1,7 +1,8 @@
 <?php
-/** Panel del administrador. Lo pinta DashboardController::index(). Recibe $nombre (quien está en sesión) y $base. Sus números los pide a /dashboard/resumen. */
+/** Panel del administrador. Lo pinta DashboardController::index(). Recibe $nombre (quien está en sesión) y $base. Sus números los pide a /dashboard/resumen
+ * (wwwroot/JavaScript/dashboard.js pinta los indicadores y las gráficas). */
 $title    = 'Panel de administración | Colegio del Bosque';
-$extraCss = ['admin.css'];
+$extraCss = ['admin.css', 'dashboard.css'];
 $img      = $base . '/webService/wwwroot/img';
 
 // Separador de onda reutilizable
@@ -22,7 +23,7 @@ function olaSep(string $fill = 'rgba(91,62,224,.07)'): void { ?>
                 <img src="<?= $img ?>/logo.png" alt="Colegio del Bosque">
                 <span>Colegio del Bosque<small>Panel de administración</small></span>
             </a>
-            <div style="display:flex;align-items:center;gap:1.2em;">
+            <div class="db-sesion">
                 <span class="user">Hola, <strong><?= htmlspecialchars($nombre) ?></strong></span>
                 <button class="btn-salir" onclick="cerrarSesion()">
                     <svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
@@ -39,41 +40,9 @@ function olaSep(string $fill = 'rgba(91,62,224,.07)'): void { ?>
         <p>Resumen general del colegio.</p>
     </section>
 
-    <?php olaSep(); ?>
-
-    <!-- Indicadores -->
-    <section class="stats" id="stats">
-        <div class="stat-card"><span class="s-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg></span><div><div class="s-num" id="m-alumnos">—</div><div class="s-lbl">Alumnos</div></div></div>
-        <div class="stat-card"><span class="s-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg></span><div><div class="s-num" id="m-maestros">—</div><div class="s-lbl">Maestros</div></div></div>
-        <div class="stat-card"><span class="s-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><div class="s-num" id="m-grupos">—</div><div class="s-lbl">Grupos</div></div></div>
-        <div class="stat-card"><span class="s-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="s-num" id="m-saldo">—</div><div class="s-lbl">Saldo actual</div></div></div>
-        <div class="stat-card"><span class="s-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><div><div class="s-num" id="m-pend">—</div><div class="s-lbl">Pagos pendientes</div></div></div>
-    </section>
-
-    <!-- Gráficas -->
-    <h3 class="admin-seccion-tit">Resumen</h3>
-    <section class="dash-charts">
-        <div class="dash-card">
-            <h4>Alumnos por grupo</h4>
-            <div class="dash-bars" id="chartGrupos"></div>
-        </div>
-        <div class="dash-card">
-            <h4>Colegiaturas</h4>
-            <div class="donut-wrap">
-                <div class="donut" id="donut" style="position:relative;"><span class="donut-num" id="donutNum">—</span></div>
-                <div class="donut-leg">
-                    <div><span class="dot" style="background:var(--verde)"></span> Pagadas <small id="legPag">—</small></div>
-                    <div><span class="dot" style="background:var(--amarillo)"></span> Pendientes <small id="legPend">—</small></div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <?php olaSep('rgba(34,197,94,.07)'); ?>
-
-    <!-- Accesos (lista) -->
-    <h3 class="admin-seccion-tit">Accesos</h3>
-    <div class="accesos-lista">
+    <!-- Accesos rápidos: arriba y a la vista -->
+    <nav class="accesos-lista db-accesos" aria-labelledby="db-acc-tit">
+        <h2 class="db-acc-tit" id="db-acc-tit">Accesos rápidos</h2>
         <div class="acceso-panel">
             <?php if (can('alumno/index')): ?>
             <a class="acceso" href="<?= $base ?>/alumno/index">
@@ -153,53 +122,91 @@ function olaSep(string $fill = 'rgba(91,62,224,.07)'): void { ?>
             </a>
             <?php endif; ?>
         </div>
-    </div>
+    </nav>
+
+    <?php olaSep(); ?>
+
+    <!-- Indicadores -->
+    <section class="stats db-stats" id="stats" aria-label="Indicadores generales">
+        <?php if (can('alumno/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/alumno/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg></span><div><div class="s-num" id="m-alumnos">—</div><div class="s-lbl" id="m-alumnos-lbl">Alumnos</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg></span><div><div class="s-num" id="m-alumnos">—</div><div class="s-lbl" id="m-alumnos-lbl">Alumnos</div></div></div><?php endif; ?>
+        <?php if (can('docente/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/docente/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg></span><div><div class="s-num" id="m-maestros">—</div><div class="s-lbl">Maestros</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg></span><div><div class="s-num" id="m-maestros">—</div><div class="s-lbl">Maestros</div></div></div><?php endif; ?>
+        <?php if (can('grupo/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/grupo/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><div class="s-num" id="m-grupos">—</div><div class="s-lbl">Grupos</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><div class="s-num" id="m-grupos">—</div><div class="s-lbl">Grupos</div></div></div><?php endif; ?>
+        <?php if (can('recibo/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/recibo/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="s-num" id="m-saldo">—</div><div class="s-lbl">Saldo actual</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="s-num" id="m-saldo">—</div><div class="s-lbl">Saldo actual</div></div></div><?php endif; ?>
+    </section>
+
+    <!-- Colegiaturas por mes -->
+    <section class="db-wrap" aria-labelledby="db-col-tit">
+        <div class="dash-card db-card">
+            <header class="db-head">
+                <div>
+                    <h3 class="db-tit" id="db-col-tit">Colegiaturas por mes</h3>
+                    <p class="db-sub" id="db-col-sub">Cargando…</p>
+                </div>
+                <div class="db-vista" role="group" aria-label="Cómo ver las colegiaturas">
+                    <button type="button" class="activo" data-vista="grafica" aria-pressed="true">Gráfica</button>
+                    <button type="button" data-vista="tabla" aria-pressed="false">Tabla</button>
+                </div>
+            </header>
+
+            <div class="db-totales" id="db-totales">
+                <div class="db-total t-pagadas"><span class="db-key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><strong id="t-pagadas">—</strong><span>Pagadas</span><small id="t-cobrado">&nbsp;</small></div></div>
+                <div class="db-total t-pendientes"><span class="db-key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><strong id="t-pendientes">—</strong><span>Pendientes</span><small>Aún no vencen</small></div></div>
+                <div class="db-total t-vencidas"><span class="db-key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span><div><strong id="t-vencidas">—</strong><span>Vencidas</span><small id="t-vencido">&nbsp;</small></div></div>
+            </div>
+
+            <div class="db-panel" id="db-col-grafica">
+                <ul class="db-leyenda" aria-hidden="true">
+                    <li><i class="k-pagadas"></i>Pagadas</li>
+                    <li><i class="k-vencidas"></i>Vencidas</li>
+                    <li><i class="k-pendientes"></i>Pendientes</li>
+                </ul>
+                <div class="db-meses" id="db-meses"></div>
+            </div>
+            <div class="db-panel" id="db-col-tabla" hidden>
+                <div class="db-tabla-scroll">
+                    <table class="db-tabla">
+                        <thead><tr><th scope="col">Mes</th><th scope="col">Pagadas</th><th scope="col">Pendientes</th><th scope="col">Vencidas</th><th scope="col">Cobrado</th><th scope="col">Por cobrar</th></tr></thead>
+                        <tbody id="db-col-filas"></tbody>
+                    </table>
+                </div>
+            </div>
+            <?php if (can('colegiatura/index')): ?>
+            <a class="db-link" href="<?= $base ?>/colegiatura/index">Ver colegiaturas <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <!-- Alumnos -->
+    <section class="db-wrap db-dos">
+        <div class="dash-card db-card" aria-labelledby="db-cic-tit">
+            <header class="db-head">
+                <div>
+                    <h3 class="db-tit" id="db-cic-tit">Alumnos por ciclo escolar</h3>
+                    <p class="db-sub" id="db-cic-sub">&nbsp;</p>
+                </div>
+            </header>
+            <div class="db-ciclos" id="db-ciclos"></div>
+        </div>
+        <div class="dash-card db-card" aria-labelledby="db-gru-tit">
+            <header class="db-head">
+                <div>
+                    <h3 class="db-tit" id="db-gru-tit">Alumnos por grupo</h3>
+                    <p class="db-sub" id="db-gru-sub">&nbsp;</p>
+                </div>
+            </header>
+            <div class="db-grupos" id="db-grupos"></div>
+        </div>
+    </section>
+
+    <div class="db-tip" id="db-tip" role="tooltip" hidden></div>
+
 
     <script>
         function cerrarSesion() {
             fetch(window.BASE_URL + '/auth/salir', { method: 'POST' })
                 .finally(() => location.href = window.BASE_URL + '/auth/entrar');
         }
-
-        (async function dashboard() {
-            let result;
-            try { result = await (await fetch(window.BASE_URL + '/dashboard/resumen')).json(); }
-            catch { return; }
-            if (!result.success) return;
-            const d = result.data.resumen;
-            const money = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 });
-
-            document.getElementById('m-alumnos').textContent = d.Alumnos;
-            document.getElementById('m-maestros').textContent = d.Maestros;
-            document.getElementById('m-grupos').textContent = d.Grupos;
-            document.getElementById('m-saldo').textContent = money(d.Saldo);
-            document.getElementById('m-pend').textContent = d.PagosPendientes;
-
-            // Barras: alumnos por grupo
-            const cont = document.getElementById('chartGrupos');
-            const grupos = result.data.alumnosPorGrupo || [];
-            if (!grupos.length) { cont.innerHTML = '<div class="dash-empty">Sin grupos registrados.</div>'; }
-            else {
-                const max = Math.max(...grupos.map(g => g.Total), 1);
-                cont.innerHTML = grupos.map(g => `
-                    <div class="dash-bar">
-                        <div class="val">${g.Total}</div>
-                        <div class="barra" style="height:${(g.Total / max) * 140 + 4}px"></div>
-                        <div class="lbl">${g.Grado}</div>
-                    </div>`).join('');
-            }
-
-            // Donut: colegiaturas
-            const pag = d.PagosPagados || 0, pend = d.PagosPendientes || 0, tot = pag + pend;
-            const donut = document.getElementById('donut');
-            const pct = tot ? Math.round(pag / tot * 100) : 0;
-            donut.style.background = tot
-                ? `conic-gradient(var(--verde) 0 ${pct}%, var(--amarillo) ${pct}% 100%)`
-                : 'var(--borde)';
-            document.getElementById('donutNum').textContent = tot ? pct + '%' : '—';
-            document.getElementById('legPag').textContent = `(${pag})`;
-            document.getElementById('legPend').textContent = `(${pend})`;
-        })();
     </script>
+    <script src="<?= $base ?>/webService/wwwroot/<?= $ver('JavaScript/dashboard.js') ?>"></script>
 </body>
 </html>

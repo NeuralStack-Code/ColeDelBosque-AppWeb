@@ -1,0 +1,247 @@
+/* ============================================================
+   Panel del administrador (views/admin/home.php + JavaScript/dashboard.js)
+   Indicadores, colegiaturas por mes, alumnos por ciclo y por grupo.
+   Colores de las gráficas validados para daltonismo (skill dataviz):
+   pagadas #00a88a · vencidas #dc3c3d · pendientes #8b74ee (todos ≥ 3:1 sobre blanco).
+   ============================================================ */
+:root {
+    --db-pagadas:    #00a88a;
+    --db-vencidas:   #dc3c3d;
+    --db-pendientes: #8b74ee;
+    --db-ciclo:      #5b3ee0;   /* ciclo activo (color de marca) */
+    --db-ciclo-ant:  #b3a6f3;   /* ciclos anteriores: el mismo tono, más claro */
+    --db-grupo:      #3b82f6;
+    --db-guia:       #ece9f7;
+    --db-base:       #c9c4e0;
+}
+
+/* ---------- Barra superior: en celular solo el botón de salir ---------- */
+.db-sesion { display: flex; align-items: center; gap: 1.2em; }
+@media (max-width: 600px) {
+    .panel-top .inner { height: 64px; gap: 10px; }
+    .panel-top .marca { min-width: 0; font-size: .95rem; line-height: 1.15; }
+    .panel-top .marca img { width: 38px; height: 38px; }
+    .panel-top .marca span { font-size: 1rem; }
+    .panel-top .user { display: none; }
+    .btn-salir { font-size: .85rem; padding: .45em .9em; white-space: nowrap; }
+}
+
+/* ---------- Bienvenida compacta: los accesos quedan a la vista sin bajar ---------- */
+.admin-hero { margin: 24px auto 18px; padding: 26px 32px; }
+.admin-hero h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); margin: 4px 0; }
+.admin-hero p { font-size: .95rem; }
+
+/* ---------- Accesos rápidos: cuadrícula de mosaicos ---------- */
+.db-accesos { margin-bottom: 8px; }
+.db-acc-tit { font-family: var(--fuente-titulo); font-size: 1.1rem; font-weight: 600; color: var(--texto); margin: 0 0 10px; }
+.db-accesos .acceso-panel {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px;
+    background: none; border: 0; box-shadow: none; overflow: visible;
+}
+.db-accesos .acceso {
+    flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 14px 12px;
+    background: #fff; border: 1px solid var(--borde); border-radius: 16px; box-shadow: var(--sombra-sm);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.db-accesos .acceso:first-child { border-top: 1px solid var(--borde); }
+.db-accesos .acceso:hover { background: #fff; transform: translateY(-2px); box-shadow: var(--sombra-md); border-color: #d9d3fb; }
+.db-accesos .acceso:focus-visible { outline: 2px solid var(--azul-marca); outline-offset: 2px; }
+.db-accesos .acceso .a-ico { width: 40px; height: 40px; border-radius: 12px; }
+.db-accesos .acceso .a-ico svg { width: 21px; height: 21px; }
+.db-accesos .acceso .a-txt strong { font-size: .95rem; line-height: 1.2; }
+.db-accesos .acceso .a-txt span {
+    font-size: .76rem; line-height: 1.3; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.db-accesos .acceso .chev { display: none; }
+.db-accesos .acceso:nth-child(10) .a-ico { background: #0ea5e9; }
+.db-accesos .acceso:nth-child(11) .a-ico { background: #db2777; }
+.db-accesos .acceso:nth-child(12) .a-ico { background: #65a30d; }
+
+/* Indicadores que llevan a su pantalla */
+.db-stat-link { color: inherit; transition: transform .18s ease, box-shadow .18s ease; }
+.db-stat-link:hover { transform: translateY(-2px); box-shadow: var(--sombra-md); }
+.db-stat-link:focus-visible { outline: 2px solid var(--azul-marca); outline-offset: 2px; }
+
+/* ---------- Indicadores: 4 en una fila; 2 × 2 en celular ---------- */
+.db-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 4px; }
+.db-stats .stat-card { padding: 18px 20px; min-width: 0; }
+.db-stats .s-num { white-space: nowrap; font-size: clamp(1.2rem, 2.2vw, 1.7rem); }
+.db-stats .s-lbl { overflow-wrap: anywhere; }
+
+/* ---------- Contenedor de las tarjetas ---------- */
+.db-wrap { max-width: 1000px; margin: 20px auto 0; padding: 0 24px; }
+.db-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.db-card { display: flex; flex-direction: column; min-width: 0; }
+.db-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.db-tit { font-family: var(--fuente-titulo); font-size: 1.1rem; font-weight: 600; color: var(--texto); }
+.db-sub { font-size: .85rem; color: var(--texto-suave); margin-top: 2px; }
+.db-sub.sube::before { content: "▲ "; color: #0f7a4f; font-size: .75em; }
+.db-sub.baja::before { content: "▼ "; color: var(--db-vencidas); font-size: .75em; }
+
+/* Gráfica / Tabla */
+.db-vista { display: inline-flex; background: var(--fondo-alt); border: 1px solid var(--borde); border-radius: 999px; padding: 3px; flex: 0 0 auto; }
+.db-vista button {
+    font: 600 .82rem var(--fuente-texto); color: var(--texto-suave); background: transparent; border: 0;
+    border-radius: 999px; padding: 6px 14px; cursor: pointer; min-height: 32px;
+}
+.db-vista button.activo { background: #fff; color: var(--azul-marca); box-shadow: 0 1px 4px rgba(59,42,160,.15); }
+.db-vista button:focus-visible { outline: 2px solid var(--azul-marca); outline-offset: 1px; }
+
+/* ---------- Totales del ciclo (pagadas / pendientes / vencidas) ---------- */
+.db-totales { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.db-total {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radio-sm);
+    background: var(--fondo-alt); border: 1px solid var(--borde); min-width: 0;
+}
+.db-total > div { display: flex; flex-direction: column; min-width: 0; }
+.db-total strong { font-family: var(--fuente-titulo); font-size: 1.45rem; font-weight: 700; line-height: 1.1; color: var(--texto); }
+.db-total span:not(.db-key) { font-size: .85rem; font-weight: 700; color: var(--texto); }
+.db-total small { font-size: .78rem; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-key { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; flex: 0 0 auto; }
+.db-key svg { width: 18px; height: 18px; }
+.t-pagadas .db-key    { background: var(--db-pagadas); }
+.t-pendientes .db-key { background: var(--db-pendientes); }
+.t-vencidas .db-key   { background: var(--db-vencidas); }
+.db-totales:not(.sin-vencidas) .t-vencidas { background: #fdf0f0; border-color: #f6d4d4; }
+
+/* Leyenda */
+.db-leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0 0 10px; padding: 0; font-size: .82rem; color: var(--texto-suave); }
+.db-leyenda li { display: inline-flex; align-items: center; gap: 6px; }
+.db-leyenda i, .db-tip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: 0 0 auto; }
+.k-pagadas    { background: var(--db-pagadas); }
+.k-vencidas   { background: var(--db-vencidas); }
+.k-pendientes { background: var(--db-pendientes); }
+
+/* ---------- Columnas (colegiaturas y ciclos) ---------- */
+.db-plot { position: relative; padding-left: 30px; }
+.db-ejes { position: absolute; inset: 0 0 40px 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.db-guia { position: relative; border-top: 1px solid var(--db-guia); height: 0; }
+.db-guia:last-child { border-top-color: var(--db-base); }
+.db-guia span {
+    position: absolute; left: 0; top: -.6em; font-size: .7rem; color: var(--texto-suave);
+    font-variant-numeric: tabular-nums; line-height: 1.2;
+}
+
+.db-cols { position: relative; display: flex; align-items: stretch; gap: 4px; height: 240px; }
+.db-col {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
+    border-radius: 10px; cursor: default; outline: none; padding-bottom: 2px;
+}
+.db-col:hover, .db-col:focus-visible { background: rgba(91,62,224,.05); }
+.db-col:focus-visible { box-shadow: 0 0 0 2px var(--azul-marca); }
+.db-zona { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; padding-top: 18px; }
+.db-barra {
+    position: relative; width: 100%; max-width: 24px; display: flex; flex-direction: column-reverse; gap: 2px;
+}
+.db-barra .seg { display: block; min-height: 2px; flex-basis: 0; }
+.db-barra .seg:last-of-type { border-radius: 4px 4px 0 0; }
+.s-pagadas    { background: var(--db-pagadas); }
+.s-vencidas   { background: var(--db-vencidas); }
+.s-pendientes { background: var(--db-pendientes); }
+.db-col:hover .seg, .db-col:focus-visible .seg { filter: brightness(1.08); }
+.db-cap {
+    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 3px;
+    font: 700 .72rem var(--fuente-texto); color: var(--texto); white-space: nowrap;
+}
+.db-mes { margin-top: 8px; font-size: .78rem; color: var(--texto-suave); white-space: nowrap; line-height: 1.2; }
+.db-hoy {
+    font: 700 .64rem var(--fuente-texto); text-transform: uppercase; letter-spacing: .04em;
+    color: var(--azul-marca); background: var(--azul-claro); border-radius: 999px; padding: 1px 7px; margin-top: 3px;
+}
+.db-col.hoy .db-mes { color: var(--texto); font-weight: 700; }
+.db-col:not(.hoy):not(.activo) { padding-bottom: 20px; }   /* que todas las etiquetas queden alineadas */
+
+/* Alumnos por ciclo: una sola serie (el activo en el color de marca) */
+.db-cols-ciclo { height: 220px; gap: 10px; }
+.db-barra-sola { max-width: 44px; background: var(--db-ciclo-ant); border-radius: 4px 4px 0 0; }
+.db-col.activo .db-barra-sola { background: var(--db-ciclo); }
+.db-cols-ciclo .db-mes { white-space: normal; text-align: center; font-size: .74rem; }
+.db-col.activo .db-mes { color: var(--texto); font-weight: 700; }
+.db-cols-ciclo .db-zona { border-bottom: 1px solid var(--db-base); }
+.db-ciclos, .db-grupos { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+
+/* ---------- Barras horizontales (alumnos por grupo) ---------- */
+.db-hbarras { display: flex; flex-direction: column; gap: 6px; }
+.db-hfila {
+    display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px;
+    padding: 4px 6px; border-radius: 8px; outline: none;
+}
+.db-hfila:hover, .db-hfila:focus-visible { background: rgba(59,130,246,.06); }
+.db-hfila:focus-visible { box-shadow: 0 0 0 2px var(--azul-marca); }
+.db-hnom { font-size: .85rem; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-hpista { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.db-hbarra { display: block; height: 18px; max-width: calc(100% - 32px); background: var(--db-grupo); border-radius: 0 4px 4px 0; }
+.db-hval { font: 700 .8rem var(--fuente-texto); color: var(--texto); font-variant-numeric: tabular-nums; }
+
+/* ---------- Tabla (vista accesible de las colegiaturas) ---------- */
+.db-tabla-scroll { overflow-x: auto; border: 1px solid var(--borde); border-radius: var(--radio-sm); }
+.db-tabla { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.db-tabla th, .db-tabla td { padding: 9px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.db-tabla th:first-child { text-align: left; }
+.db-tabla thead th { background: var(--azul-claro); color: var(--azul-osc); font-family: var(--fuente-titulo); font-weight: 600; font-size: .82rem; }
+.db-tabla tbody tr + tr th, .db-tabla tbody tr + tr td { border-top: 1px solid var(--borde); }
+.db-tabla tbody th { font-weight: 600; color: var(--texto); }
+.db-tabla .td-vencidas { color: #b42324; font-weight: 700; }
+
+.db-link {
+    align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; margin-top: 14px;
+    font-weight: 700; font-size: .88rem; color: var(--azul-marca);
+}
+.db-link svg { width: 16px; height: 16px; }
+.db-link:hover { text-decoration: underline; }
+
+/* ---------- Tooltip ---------- */
+.db-tip {
+    position: absolute; z-index: 50; min-width: 150px; max-width: 260px; pointer-events: none;
+    background: var(--oscuro); color: #fff; border-radius: 10px; padding: 10px 12px;
+    box-shadow: var(--sombra-md); font-size: .82rem;
+}
+.db-tip-tit { font-weight: 700; margin-bottom: 6px; color: #fff; }
+.db-tip-fila { display: flex; align-items: center; gap: 7px; line-height: 1.6; }
+.db-tip-fila strong { font-variant-numeric: tabular-nums; min-width: 1.6em; }
+.db-tip-fila span { color: rgba(255,255,255,.72); }
+.db-tip i { width: 12px; height: 3px; border-radius: 2px; }
+
+/* ---------- Tableta y celular ---------- */
+@media (max-width: 860px) {
+    .db-dos { grid-template-columns: 1fr; }
+    .db-accesos .acceso-panel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+    .db-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .db-stats .stat-card { padding: 14px; gap: 10px; }
+    .db-stats .s-ico { width: 38px; height: 38px; border-radius: 11px; }
+    .db-stats .s-ico svg { width: 20px; height: 20px; }
+    .db-stats .s-num { font-size: 1.3rem; }
+    .db-totales { gap: 8px; }
+    .db-total { padding: 10px; flex-direction: column; align-items: flex-start; gap: 6px; }
+    .db-key { width: 28px; height: 28px; border-radius: 8px; }
+    .db-key svg { width: 15px; height: 15px; }
+    .db-total strong { font-size: 1.25rem; }
+    .db-total span:not(.db-key) { font-size: .78rem; }
+    .db-total small { font-size: .72rem; white-space: normal; }
+}
+@media (max-width: 600px) {
+    .admin-hero { margin: 14px 14px 14px; padding: 20px 20px; border-radius: 20px; }
+    .admin-hero .eyebrow { font-size: .7rem; }
+    .db-accesos .acceso-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .db-accesos .acceso { align-items: center; text-align: center; padding: 12px 6px 10px; gap: 7px; border-radius: 14px; }
+    .db-accesos .acceso .a-txt strong { font-size: .8rem; }
+    .db-accesos .acceso .a-txt span { display: none; }   /* en celular solo el nombre */
+}
+@media (max-width: 480px) {
+    .db-accesos { padding: 0 14px; }
+    .db-wrap { padding: 0 14px; }
+    .db-stats { padding: 0 14px; }
+    .db-card { padding: 18px 14px; }
+    .db-head { flex-wrap: wrap; }
+    .db-plot { padding-left: 24px; }
+    .db-cols { gap: 1px; height: 210px; }
+    .db-barra { max-width: 18px; }
+    .db-cap { font-size: .62rem; }
+    .db-mes { font-size: .68rem; }
+    .db-hoy { font-size: .56rem; padding: 1px 4px; }
+    .db-cols-ciclo { gap: 6px; }
+    .db-cols-ciclo .db-mes { font-size: .66rem; }
+}
