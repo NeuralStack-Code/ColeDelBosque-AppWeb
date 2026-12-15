@@ -69,6 +69,16 @@ class BoletoBusiness extends Entity
     }
 
     /** Las últimas lecturas del evento. */
+    /** Emite los boletos que falten (alumnos al corriente) y regresa los de todas las familias del evento. */
+    public function families(): array
+    {
+        $this->db->command('sp_boleto_familias');
+        $this->db->addParameter('IdEvento', $this->IdEvento);
+        $this->db->addParameter('Hoy',      $this->Hoy);
+        $this->db->addParameter('Ahora',    $this->Ahora);
+        return $this->db->execute();
+    }
+
     public function readings(): array
     {
         $this->db->command('sp_boleto_lecturas');

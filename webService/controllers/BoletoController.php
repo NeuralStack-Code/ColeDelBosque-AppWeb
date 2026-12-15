@@ -9,6 +9,7 @@
  *   /boleto/foto            → la ilustración del evento (también la ve la familia: acceso 'sesion')
  *   /boleto/validar         → valida un QR leído por la cámara y registra la lectura
  *   /boleto/listarLecturas  → la bitácora de lecturas de un evento
+ *   /boleto/familias        → el boleto de cada familia (emite los que falten) para mandarlo por WhatsApp
  * Los boletos los emite el portal de la familia (/padre/boletos): uno por alumno y por evento.
  */
 class BoletoController extends Controller
@@ -136,6 +137,28 @@ class BoletoController extends Controller
         } else {
             $this->failure($result);
         }
+    }
+
+    /**
+     * Provisional, mientras no sabemos si las familias ven el correo: el administrador manda cada boleto por WhatsApp.
+     * Emite el boleto de los alumnos al corriente que aún no lo tienen (mismo folio y QR que verían en su portal).
+     */
+    public function familias(int $IdEvento): void
+    {
+        $this->ensure($IdEvento > 0, 'Falta el evento.');
+        $this->api->command('Eventos', 'Boleto', 'Families');
+        $this->api->addParameter('IdEvento', 'I', $IdEvento);
+        $this->api->addParameter('Hoy',      'D', HoraMexico::today());
+        $this->api->addParameter('Ahora',    'S', HoraMexico::timestamp());
+        $result = $this->api->execute();
+        if ($result->status()) $this->failure($result);
+
+        $boletos = BoletoFamilia::fromTable($result->table());
+        foreach ($boletos as $boleto) {
+            $boleto->TelefonoTutor  = Telefono::decrypt($boleto->TelefonoTutor);
+            $boleto->TelefonoTutor2 = Telefono::decrypt($boleto->TelefonoTutor2);
+        }
+        $this->success('Boletos por familia.', ['items' => $boletos]);
     }
 
     public function listarLecturas(int $IdEvento): void

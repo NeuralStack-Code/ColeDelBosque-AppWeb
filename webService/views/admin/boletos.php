@@ -13,6 +13,15 @@ $img = $base . '/webService/wwwroot/img';
 <style>
     .ev-titulo { display: block; color: var(--texto-suave); font-size: .85rem; margin-top: 2px; }
     .ev-num { font-family: var(--fuente-titulo); font-weight: 600; font-size: 1.05rem; }
+    /* Boletos por familia */
+    .fam-ayuda { font-size: .9rem; color: var(--texto-suave); margin: 0 0 12px; }
+    .fam-filtros { align-items: flex-end; }
+    .fam-resumen { font-size: .85rem; color: var(--texto-suave); margin: 0; flex: 1; }
+    .fam-acciones { flex-wrap: wrap; gap: 6px; }
+    .btn-chico { padding: .45em .9em; font-size: .82rem; }
+    .fam-wa { background: #128c4a; border-color: #128c4a; }
+    .fam-wa.hecho { background: #dcfce7; border-color: #dcfce7; color: #15803d; }
+    .badge-estatus.vencido { background: #fee2e2; color: #b91c1c; text-transform: none; }
     .admin-cab .cab-btns { display: flex; flex-wrap: wrap; gap: 10px; }
     .admin-cab .cab-btns .btn { display: inline-flex; align-items: center; gap: 8px; }
     .admin-cab .cab-btns svg { width: 18px; height: 18px; }
@@ -119,6 +128,24 @@ $img = $base . '/webService/wwwroot/img';
         </div>
     </dialog>
 
+    <dialog class="modal ancho" id="modalFamilias">
+        <div class="modal-in">
+            <h3 id="familiasTitulo">Boletos por familia</h3>
+            <p class="fam-ayuda" id="famAyuda"></p>
+            <div class="filtros fam-filtros">
+                <div class="f"><label for="famGrupo">Grupo</label><select id="famGrupo"><option value="">Todos</option></select></div>
+                <p class="fam-resumen" id="famResumen"></p>
+            </div>
+            <div class="tabla-scroll">
+                <table class="tabla">
+                    <thead><tr><th>Alumno</th><th>Grupo</th><th>Folio</th><th>WhatsApp</th><th></th></tr></thead>
+                    <tbody id="filasFamilias"></tbody>
+                </table>
+            </div>
+            <div class="modal-acciones"><button type="button" class="btn btn-fantasma" onclick="modalFamilias.close()">Cerrar</button></div>
+        </div>
+    </dialog>
+
     <script>
         const API = window.BASE_URL + '/boleto';
         const filas = document.getElementById('filas');
@@ -161,10 +188,12 @@ $img = $base . '/webService/wwwroot/img';
                     <td class="ev-num">${ev.Entradas}</td>
                     <td><span class="badge-estatus ${estado[1]}">${estado[0]}</span></td>
                     <td><div class="acciones">
+                        <button class="icon-btn familias" title="Boletos por familia (mandarlos por WhatsApp)"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg></button>
                         <button class="icon-btn lecturas" title="Lecturas de la cámara"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
                         <button class="icon-btn editar" title="Editar"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></svg></button>
                         <button class="icon-btn borrar" title="Eliminar" ${ev.Emitidos ? 'disabled' : ''}><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
                     </div></td>`;
+                tr.querySelector('.familias').addEventListener('click', () => verFamilias(ev));
                 tr.querySelector('.lecturas').addEventListener('click', () => verLecturas(ev));
                 tr.querySelector('.editar').addEventListener('click', () => abrirEdicion(ev));
                 tr.querySelector('.borrar').addEventListener('click', () => eliminar(ev));
@@ -263,6 +292,112 @@ $img = $base . '/webService/wwwroot/img';
         }
 
         cargar();
+
+        // ── Boletos por familia (provisional): el administrador manda cada boleto por WhatsApp ──
+        // WhatsApp no deja adjuntar una imagen desde un enlace: en el celular se comparte la imagen (elige el chat);
+        // en la computadora se copia la imagen, se abre el chat con el mensaje escrito y ahí se pega (Ctrl+V).
+        const modalFamilias = document.getElementById('modalFamilias');
+        const famGrupo = document.getElementById('famGrupo');
+        const puedeCompartir = (() => {
+            try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob()], 'b.png', { type: 'image/png' })] }); }
+            catch { return false; }
+        })();
+        let familias = [];
+        const enviados = new Set();   // "IdCuenta-tel" ya mandados en esta pantalla (solo para marcar el avance)
+
+        famGrupo.addEventListener('change', pintarFamilias);
+
+        async function verFamilias(ev) {
+            document.getElementById('familiasTitulo').textContent = 'Boletos por familia · ' + ev.Nombre;
+            document.getElementById('famAyuda').innerHTML = puedeCompartir
+                ? 'Toca <strong>Compartir</strong>, elige WhatsApp y el chat de la familia (el número está en la lista): el boleto se va como imagen con su mensaje.'
+                : 'Da clic en <strong>WhatsApp</strong>: se copia la imagen del boleto y se abre el chat con el mensaje escrito. Ahí pega la imagen con <strong>Ctrl+V</strong> y da Enviar.';
+            document.getElementById('filasFamilias').innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
+            modalFamilias.showModal();
+            let r;
+            try {
+                const fd = new FormData(); fd.append('IdEvento', ev.IdEvento);
+                r = await (await fetch(API + '/familias', { method: 'POST', body: fd })).json();
+            } catch { r = { success: false, message: 'No se pudieron cargar los boletos.' }; }
+            if (!r.success) { modalFamilias.close(); window.notify('error', r.message); return; }
+            familias = r.data.items || [];
+            const grupos = [...new Map(familias.filter(f => f.IdGrupo).map(f => [String(f.IdGrupo), f.Grado])).entries()];
+            const previo = famGrupo.value;
+            famGrupo.innerHTML = '<option value="">Todos</option>' + grupos.map(([id, g]) => `<option value="${esc(id)}">${esc(g)}</option>`).join('');
+            if (grupos.some(([id]) => id === previo)) famGrupo.value = previo;
+            pintarFamilias();
+            cargar();   // los boletos recién emitidos cambian la columna "Boletos"
+        }
+
+        const telBonito = t => t.replace(/(\d{2})(\d{4})(\d{4})/, '$1 $2 $3');
+        const ESTADO_FAM = { adeudo: 'Con adeudo: sin boleto', baja: 'De baja', usado: 'Ya entró' };
+
+        function pintarFamilias() {
+            const lista = familias.filter(f => !famGrupo.value || String(f.IdGrupo) === famGrupo.value);
+            const listos = lista.filter(f => f.Token);
+            const conTel = listos.filter(f => f.TelefonoTutor || f.TelefonoTutor2);
+            document.getElementById('famResumen').textContent =
+                `${listos.length} con boleto · ${lista.length - listos.length} sin boleto (adeudo o baja) · ${listos.length - conTel.length} sin WhatsApp`;
+            const tbody = document.getElementById('filasFamilias');
+            tbody.innerHTML = '';
+            lista.forEach(f => {
+                const tels = [f.TelefonoTutor, f.TelefonoTutor2].filter(Boolean);
+                const tr = document.createElement('tr');
+                const acciones = !f.Token
+                    ? `<span class="badge-estatus ${f.Estado === 'baja' ? 'pendiente' : 'vencido'}">${esc(ESTADO_FAM[f.Estado] || f.Estado)}</span>`
+                    : `<div class="acciones fam-acciones">
+                        ${tels.map(t => `<button type="button" class="btn btn-primario btn-chico fam-wa${enviados.has(f.IdCuenta + '-' + t) ? ' hecho' : ''}" data-tel="${esc(t)}">${enviados.has(f.IdCuenta + '-' + t) ? '✓ ' : ''}${puedeCompartir ? 'Compartir' : 'WhatsApp'}${tels.length > 1 ? ' ' + esc(t.slice(-4)) : ''}</button>`).join('')}
+                        <button type="button" class="icon-btn fam-bajar" title="Descargar boleto"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button>
+                       </div>`;
+                tr.innerHTML = `
+                    <td>${esc(f.Alumno)}${f.Estado === 'usado' ? ' <small>(ya entró)</small>' : ''}</td>
+                    <td>${esc(f.Grado || '—')}</td>
+                    <td>${f.Folio ? esc(Boleto.folio(f.Folio)) : '—'}</td>
+                    <td>${tels.length ? tels.map(t => esc(telBonito(t))).join('<br>') : '<small>Sin WhatsApp</small>'}</td>
+                    <td>${acciones}</td>`;
+                tr.querySelectorAll('.fam-wa').forEach(b => b.addEventListener('click', () => mandarBoleto(f, b.dataset.tel, b)));
+                tr.querySelector('.fam-bajar')?.addEventListener('click', () => Boleto.descargar(f).catch(() => window.notify('error', 'No se pudo descargar el boleto.')));
+                tbody.appendChild(tr);
+            });
+        }
+
+        function mensajeBoleto(f) {
+            const [dia, fecha] = Boleto.fecha(f.Fecha);
+            const cuando = [dia && `${dia} ${fecha}`, f.Hora && Boleto.hora(f.Hora)].filter(Boolean).join(', ');
+            const donde = [f.Lugar, f.LugarDetalle].filter(Boolean).join(', ');
+            return `Hola, le escribimos del *Colegio del Bosque*.\n\nLe enviamos el *boleto de ${f.Alumno}* para el *${f.Nombre}*`
+                 + (cuando ? `\n📅 ${cuando}` : '') + (donde ? `\n📍 ${donde}` : '')
+                 + `\n\nPresente el código QR en la entrada (impreso o en el celular). Es el acceso de toda la familia y vale una sola vez.`;
+        }
+
+        async function mandarBoleto(f, tel, boton) {
+            boton.disabled = true;
+            try {
+                if (puedeCompartir) {
+                    const file = new File([await Boleto.imagen(f)], Boleto.archivo(f), { type: 'image/png' });
+                    try { await navigator.clipboard?.writeText(mensajeBoleto(f)); } catch {}
+                    await navigator.share({ files: [file], text: mensajeBoleto(f) });
+                } else {
+                    // El chat se abre primero (dentro del clic, si no el navegador lo bloquea) y la imagen se copia en paralelo
+                    window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(mensajeBoleto(f))}`, '_blank', 'noopener');
+                    let copiada = false;
+                    try {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': Boleto.imagen(f) })]);
+                        copiada = true;
+                    } catch {}
+                    if (!copiada) await Boleto.descargar(f);
+                    window.notify('info', copiada
+                        ? `Boleto de ${esc(f.Alumno)} copiado: pégalo en el chat con Ctrl+V.`
+                        : `Boleto de ${esc(f.Alumno)} descargado: adjúntalo en el chat desde tus descargas.`);
+                }
+                enviados.add(f.IdCuenta + '-' + tel);
+            } catch (e) {
+                if (e?.name !== 'AbortError') window.notify('error', 'No se pudo preparar el boleto. Intenta de nuevo.');
+            } finally {
+                boton.disabled = false;
+                pintarFamilias();
+            }
+        }
     </script>
 </body>
 </html>

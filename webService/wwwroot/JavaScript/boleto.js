@@ -6,6 +6,7 @@
  *   Boleto.pintar(contenedor, boleto)   → el boleto en la página, SIN el QR (boleto = una fila de /padre/boletos)
  *   Boleto.abrirQR(boleto)              → el QR grande, para que lo escaneen en la entrada; ahí mismo se descarga
  *   Boleto.descargar(boleto)            → baja "boleto-<evento>-<folio>.png" (el boleto completo, con su QR)
+ *   Boleto.imagen(boleto)               → ese mismo PNG como Blob (el administrador lo comparte por WhatsApp)
  *
  * El QR solo se revela con el botón "Abrir QR": en la página nunca se pinta.
  *
@@ -241,14 +242,21 @@
         return c;
     }
 
-    async function descargar(b) {
+    /** El boleto completo (con su QR) como imagen PNG: lo usan descargar() y el envío por WhatsApp del administrador. */
+    async function imagen(b) {
         const c = await lienzo(b);
         const blob = await new Promise(res => c.toBlob(res, 'image/png'));
         if (!blob) throw new Error('No se pudo generar la imagen.');
-        const nombre = `boleto-${String(b.Nombre).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}-${String(b.Folio).padStart(3, '0')}.png`;
-        const url = URL.createObjectURL(blob);
+        return blob;
+    }
+
+    /** "boleto-festival-navideno-2026-007.png" */
+    const archivo = b => `boleto-${String(b.Nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}-${String(b.Folio).padStart(3, '0')}.png`;
+
+    async function descargar(b) {
+        const url = URL.createObjectURL(await imagen(b));
         const a = document.createElement('a');
-        a.href = url; a.download = nombre;
+        a.href = url; a.download = archivo(b);
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
@@ -298,5 +306,5 @@
         alCerrar?.focus?.();
     }
 
-    window.Boleto = { pintar, descargar, abrirQR, qrSvg, fecha, hora, folio };
+    window.Boleto = { pintar, descargar, imagen, archivo, abrirQR, qrSvg, fecha, hora, folio };
 })();
