@@ -29,7 +29,10 @@ $img = $base . '/webService/wwwroot/img';
     <section class="admin-wrap">
         <div class="admin-cab">
             <h2>Alumnos</h2>
-            <button class="btn btn-primario" onclick="abrirAlta()">+ Nuevo alumno</button>
+            <div class="cab-acciones">
+                <button class="btn btn-fantasma" id="btnMasivo" onclick="enviarMatriculas()" title="Envía la matrícula a los tutores de los alumnos que ves en la lista">Enviar matrículas</button>
+                <button class="btn btn-primario" onclick="abrirAlta()">+ Nuevo alumno</button>
+            </div>
         </div>
 
         <div class="filtros">
@@ -106,19 +109,26 @@ $img = $base . '/webService/wwwroot/img';
             render();
         }
 
-        function render() {
+        // Alumnos que pasan los filtros de arriba (la tabla y el envío masivo usan la misma lista)
+        function filtrados() {
             const mat = document.getElementById('fMat').value.toLowerCase();
             const nom = document.getElementById('fNom').value.toLowerCase();
             const grp = document.getElementById('fGrupo').value;
             const validos = idsValidos();
             const esHuerfano = a => !validos.has(Number(a.IdGrupo));
-            const f = todos.filter(a => {
+            return todos.filter(a => {
                 if (mat && !(a.Matricula || '').toLowerCase().includes(mat)) return false;
                 if (nom && !`${a.Nombre} ${a.Paterno} ${a.Materno ?? ''}`.toLowerCase().includes(nom)) return false;
                 if (grp === '__sin__') { if (!esHuerfano(a)) return false; }
                 else if (grp && String(a.IdGrupo) !== grp) return false;
                 return true;
             });
+        }
+
+        function render() {
+            const validos = idsValidos();
+            const esHuerfano = a => !validos.has(Number(a.IdGrupo));
+            const f = filtrados();
             filas.innerHTML = '';
             vacio.style.display = f.length ? 'none' : 'block';
             f.forEach(a => {
@@ -193,6 +203,54 @@ $img = $base . '/webService/wwwroot/img';
             const fd = new FormData(); fd.append('IdCuenta', a.IdCuenta);
             const d = await (await fetch(API + '/enviarMatricula', { method: 'POST', body: fd })).json();
             window.notifyResponse(d);
+        }
+
+        // Envío masivo: manda la matrícula, uno por uno, a los alumnos que se ven con los filtros actuales.
+        // Usa la misma acción que el sobre de cada fila; la api deja los correos en su cola y el cron los envía.
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        let enviando = false;
+
+        async function enviarMatriculas() {
+            if (enviando) return;
+            const lista = filtrados();
+            const conCorreo = lista.filter(a => a.CorreoTutor || a.CorreoTutor2);
+            const sinCorreo = lista.length - conCorreo.length;
+            if (!conCorreo.length) {
+                window.notify('warning', lista.length ? 'Ninguno de los alumnos de la lista tiene correo de tutor.' : 'No hay alumnos en la lista.');
+                return;
+            }
+            const grp = document.getElementById('fGrupo');
+            const alcance = grp.value ? `del grupo ${grp.options[grp.selectedIndex].text}` : 'de la lista';
+            const aviso = sinCorreo ? ` ${sinCorreo} no tienen correo de tutor y se omiten.` : '';
+            if (!await window.confirmar(
+                `Se enviará su matrícula a los tutores de ${conCorreo.length} alumnos ${alcance}.${aviso} Las familias que ya la tienen la recibirán otra vez.`,
+                { titulo: '¿Enviar matrículas?', confirmar: `Enviar a ${conCorreo.length}`, peligro: false })) return;
+
+            enviando = true;
+            const btn = document.getElementById('btnMasivo');
+            const textoBtn = btn.textContent;
+            btn.disabled = true;
+            let ok = 0; const fallos = [];
+            for (const [i, a] of conCorreo.entries()) {
+                btn.textContent = `Enviando ${i + 1} de ${conCorreo.length}…`;
+                try {
+                    const fd = new FormData(); fd.append('IdCuenta', a.IdCuenta);
+                    const r = await fetch(API + '/enviarMatricula', { method: 'POST', body: fd });
+                    if (r.status === 401) { fallos.push({ a, msg: 'La sesión expiró' }); break; }
+                    const d = await r.json();
+                    if (d.success) ok++; else fallos.push({ a, msg: d.message || 'Error' });
+                } catch (e) {
+                    fallos.push({ a, msg: 'Sin conexión' });
+                }
+            }
+            btn.textContent = textoBtn; btn.disabled = false; enviando = false;
+
+            const pendientes = conCorreo.length - ok - fallos.length;
+            let msg = `Matrículas enviadas: ${ok} de ${conCorreo.length}.`;
+            if (sinCorreo) msg += ` ${sinCorreo} sin correo de tutor.`;
+            if (fallos.length) msg += `<br>No se enviaron: ${fallos.slice(0, 8).map(f => `${esc(f.a.Nombre)} ${esc(f.a.Paterno)} (${esc(f.msg)})`).join(', ')}${fallos.length > 8 ? '…' : ''}`;
+            if (pendientes > 0) msg += `<br>Faltaron ${pendientes}: vuelve a entrar y repite el envío.`;
+            window.notify(fallos.length || pendientes ? 'warning' : 'success', msg);
         }
 
         async function eliminar(a) {

@@ -146,6 +146,7 @@ body {
 .admin-wrap { max-width: 1080px; margin: 12px auto 90px; padding: 0 24px; }
 .admin-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .admin-cab h2 { font-family: var(--fuente-titulo); font-size: 1.8rem; }
+.admin-cab .cab-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .tabla-scroll { overflow: auto; max-height: 560px; border-radius: var(--radio); box-shadow: var(--sombra-sm); }
 .tabla {
