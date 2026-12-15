@@ -4,7 +4,7 @@ require_once dirname(__DIR__, 2) . '/apiService/core/mail.php';     // enviarCor
 /**
  * Alumnos (solo el administrador).
  *   /alumno/index            → pantalla
- *   /alumno/listar           → los alumnos con su grupo, matrícula y correos de tutor
+ *   /alumno/listar           → los alumnos con su grupo, matrícula, correos y WhatsApp de tutor
  *   /alumno/guardar          → alta o cambio (al dar de alta con correo, la familia recibe su matrícula)
  *   /alumno/eliminar         → baja con todo lo suyo (colegiaturas, calificaciones, recibos)
  *   /alumno/enviarMatricula  → manda la matrícula al correo de los tutores
@@ -33,6 +33,8 @@ class AlumnoController extends Controller
         $this->validarPersona($persona);
         $correo1 = $this->correoTutor((string) $persona->CorreoTutor);
         $correo2 = $this->correoTutor((string) $persona->CorreoTutor2);
+        $tel1    = $this->telefonoTutor((string) $persona->TelefonoTutor);
+        $tel2    = $this->telefonoTutor((string) $persona->TelefonoTutor2);
 
         $this->api->command('Escolar', 'Persona', $persona->IdCuenta ? 'Update' : 'Insert');
         if ($persona->IdCuenta) $this->api->addParameter('IdCuenta', 'I', $persona->IdCuenta);
@@ -46,17 +48,26 @@ class AlumnoController extends Controller
         $this->api->addParameter('CorreoTutor2', 'S', $correo2 === '' ? null : Cifrado::encrypt($correo2));
         $result = $this->api->execute();
         if ($result->status()) $this->failure($result);
+        $idCuenta = $persona->IdCuenta ?: $result->id();
+
+        // Los WhatsApp van en su propio procedure (no cambia la firma de crear/editar)
+        $this->api->command('Escolar', 'Persona', 'SavePhones');
+        $this->api->addParameter('IdCuenta',       'I', $idCuenta);
+        $this->api->addParameter('TelefonoTutor',  'S', Telefono::encrypt($tel1));
+        $this->api->addParameter('TelefonoTutor2', 'S', Telefono::encrypt($tel2));
+        $telefonos = $this->api->execute();
+        if ($telefonos->status()) $this->failure($telefonos);
 
         if ($persona->IdCuenta) $this->success('Se ha actualizado la información.');
 
         $mensaje = '¡Se ha registrado un nuevo alumno!';
         if ($correo1 !== '' || $correo2 !== '') {
             // Alta con correo: la familia recibe su matrícula de una vez
-            $mensaje .= $this->mandarMatricula($result->id()) > 0
+            $mensaje .= $this->mandarMatricula($idCuenta) > 0
                 ? ' Se envió la matrícula al correo del tutor.'
                 : ' No se pudo enviar la matrícula por correo; reenvíala desde la lista.';
         }
-        $this->success($mensaje, ['IdCuenta' => $result->id()], 201);
+        $this->success($mensaje, ['IdCuenta' => $idCuenta], 201);
     }
 
     public function eliminar(int $IdCuenta): void
@@ -97,6 +108,14 @@ class AlumnoController extends Controller
         }
         if ($errores) error_log('Matrícula no enviada: ' . implode(' | ', $errores));
         return $enviados;
+    }
+
+    /** WhatsApp de tutor opcional: '' o 10 dígitos de México. */
+    private function telefonoTutor(string $telefono): string
+    {
+        $numero = Telefono::normalize($telefono);
+        $this->ensure($numero !== null, "Revisa el WhatsApp del tutor ($telefono): deben ser 10 dígitos.");
+        return (string) $numero;
     }
 
     /** Correo de tutor opcional: '' o un correo válido, en minúsculas. */

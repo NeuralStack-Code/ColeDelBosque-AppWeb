@@ -16,6 +16,8 @@ class PersonaBusiness extends Entity
     public ?string $NivelesIngles = null;
     public ?string $CorreoTutor   = null;
     public ?string $CorreoTutor2  = null;
+    public ?string $TelefonoTutor  = null;
+    public ?string $TelefonoTutor2 = null;
 
     /** Las cuentas de un rol. */
     public function list(): array
@@ -56,6 +58,16 @@ class PersonaBusiness extends Entity
         $this->db->addParameter('NivelesIngles', $this->NivelesIngles);
         $this->db->addParameter('CorreoTutor',   $this->CorreoTutor);
         $this->db->addParameter('CorreoTutor2',  $this->CorreoTutor2);
+        return $this->db->execute();
+    }
+
+    /** Los WhatsApp de los tutores de un alumno (ya encriptados). 'notfound' si no es un alumno. */
+    public function savePhones(): array
+    {
+        $this->db->command('sp_persona_guardar_telefonos');
+        $this->db->addParameter('IdCuenta',       $this->IdCuenta);
+        $this->db->addParameter('TelefonoTutor',  $this->TelefonoTutor);
+        $this->db->addParameter('TelefonoTutor2', $this->TelefonoTutor2);
         return $this->db->execute();
     }
 

@@ -60,12 +60,14 @@ $img = $base . '/webService/wwwroot/img';
             <p class="tabla-vacia" id="vacioPagos" style="display:none;">No hay colegiaturas registradas.</p>
         </div>
 
-        <!-- Correos del tutor -->
+        <!-- Correos y WhatsApp del tutor -->
         <div class="panel-seccion">
-            <h2><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg> Correo para el reporte semanal</h2>
+            <h2><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg> Datos de contacto del tutor</h2>
             <form class="filtros" id="formCorreos">
                 <div class="f buscar"><label for="correo_tutor">Correo del tutor</label><input type="email" id="correo_tutor" maxlength="100" placeholder="nombre@correo.com"></div>
                 <div class="f buscar"><label for="correo_tutor2">Segundo correo (opcional)</label><input type="email" id="correo_tutor2" maxlength="100"></div>
+                <div class="f buscar"><label for="tel_tutor">WhatsApp del tutor</label><input type="tel" id="tel_tutor" inputmode="tel" maxlength="20" placeholder="10 dígitos" autocomplete="tel-national"></div>
+                <div class="f buscar"><label for="tel_tutor2">Segundo WhatsApp (opcional)</label><input type="tel" id="tel_tutor2" inputmode="tel" maxlength="20" placeholder="10 dígitos"></div>
                 <div class="f-btns"><button type="submit" class="btn btn-primario">Guardar</button></div>
             </form>
         </div>
@@ -90,6 +92,8 @@ $img = $base . '/webService/wwwroot/img';
             document.getElementById('grado').textContent = d.grado || '—';
             document.getElementById('correo_tutor').value = d.correoTutor || '';
             document.getElementById('correo_tutor2').value = d.correoTutor2 || '';
+            document.getElementById('tel_tutor').value = d.telefonoTutor || '';
+            document.getElementById('tel_tutor2').value = d.telefonoTutor2 || '';
 
             // Calificaciones
             const fc = document.getElementById('filasCalif');
@@ -137,10 +141,12 @@ $img = $base . '/webService/wwwroot/img';
             const fd = new FormData();
             fd.append('CorreoTutor', document.getElementById('correo_tutor').value);
             fd.append('CorreoTutor2', document.getElementById('correo_tutor2').value);
+            fd.append('TelefonoTutor', document.getElementById('tel_tutor').value);
+            fd.append('TelefonoTutor2', document.getElementById('tel_tutor2').value);
             try {
                 const r = await fetch(API + '/guardarCorreos', { method: 'POST', body: fd });
                 window.notifyResponse(await r.json());
-            } catch { window.notify('error', 'No se pudieron guardar los correos.'); }
+            } catch { window.notify('error', 'No se pudieron guardar los datos de contacto.'); }
         });
 
         // Boletos: uno por evento próximo. El QR solo se revela con "Abrir QR" (ahí mismo se descarga).

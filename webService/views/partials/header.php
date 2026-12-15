@@ -30,7 +30,7 @@ if (isset($_SESSION['usuario'])) {
         </nav>
 
         <div class="nav-acciones">
-            <a href="<?= $base ?>/auth/entrar" class="btn btn-fantasma">Iniciar sesión</a>
+            <a href="<?= $base ?>/auth/entrar" class="btn btn-fantasma">Portal de alumnos</a>
             <button class="hamburguesa" id="btnMenu" aria-label="Menú">&#9776;</button>
         </div>
     </div>

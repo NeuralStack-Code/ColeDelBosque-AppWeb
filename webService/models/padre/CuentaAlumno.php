@@ -10,4 +10,6 @@ class CuentaAlumno extends Model
     public ?string $Grado        = null;
     public ?string $CorreoTutor  = null;
     public ?string $CorreoTutor2 = null;
+    public ?string $TelefonoTutor  = null;   // WhatsApp de los tutores, encriptados
+    public ?string $TelefonoTutor2 = null;
 }

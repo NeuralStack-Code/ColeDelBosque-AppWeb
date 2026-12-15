@@ -341,3 +341,12 @@ dialog.modal.ancho { max-width: 1080px; }   /* modales con tabla (desglose, esta
     .arbol-hijos { margin-left: 8px; padding-left: 8px; }
     .tabla .col-desc { display: none; }   /* Perfiles: en celular la descripción se ve al editar */
 }
+
+/* Envío de matrículas por WhatsApp, una familia a la vez */
+.icon-btn.wa { color: #128c4a; }
+.wa-fila .wa-ayuda { font-size: .9rem; color: var(--texto-suave); margin: 0 0 14px; }
+.wa-fila .wa-avance { font-size: .85rem; font-weight: 700; color: var(--texto-suave); margin: 0 0 8px; }
+.wa-fila .wa-actual { padding: 14px 16px; border-radius: 12px; background: #eef8f1; margin-bottom: 18px; }
+.wa-fila .wa-nombre { font-weight: 700; }
+.wa-fila .wa-numero { font-size: 1.1rem; letter-spacing: 1px; margin-top: 4px; }
+.wa-fila .modal-acciones { flex-wrap: wrap; }

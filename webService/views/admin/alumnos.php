@@ -31,6 +31,7 @@ $img = $base . '/webService/wwwroot/img';
             <h2>Alumnos</h2>
             <div class="cab-acciones">
                 <button class="btn btn-fantasma" id="btnMasivo" onclick="enviarMatriculas()" title="Envía la matrícula a los tutores de los alumnos que ves en la lista">Enviar matrículas</button>
+                <button class="btn btn-fantasma" onclick="abrirFilaWa()" title="Abre el WhatsApp de cada familia de la lista, una por una, con su matrícula ya escrita">Enviar por WhatsApp</button>
                 <button class="btn btn-primario" onclick="abrirAlta()">+ Nuevo alumno</button>
             </div>
         </div>
@@ -69,11 +70,32 @@ $img = $base . '/webService/wwwroot/img';
                     <div class="campo"><label>Correo del tutor</label><input type="email" id="correo_tutor" maxlength="100" placeholder="Recibe el reporte semanal"></div>
                     <div class="campo"><label>Segundo correo (opcional)</label><input type="email" id="correo_tutor2" maxlength="100"></div>
                 </div>
+                <div class="fila-2">
+                    <div class="campo"><label>WhatsApp del tutor</label><input type="tel" id="tel_tutor" inputmode="tel" maxlength="20" placeholder="10 dígitos"></div>
+                    <div class="campo"><label>Segundo WhatsApp (opcional)</label><input type="tel" id="tel_tutor2" inputmode="tel" maxlength="20" placeholder="10 dígitos"></div>
+                </div>
                 <div class="modal-acciones">
                     <button type="button" class="btn btn-fantasma" onclick="modal.close()">Cancelar</button>
                     <button type="submit" class="btn btn-primario">Guardar</button>
                 </div>
             </form>
+        </div>
+    </dialog>
+
+    <dialog class="modal" id="filaWa">
+        <div class="modal-in wa-fila">
+            <h3>Enviar matrículas por WhatsApp</h3>
+            <p class="wa-ayuda">Se abre el chat de cada familia con el mensaje ya escrito: da <strong>Enviar</strong> en WhatsApp, regresa aquí y pasa a la siguiente.</p>
+            <p class="wa-avance" id="waAvance"></p>
+            <div class="wa-actual">
+                <div class="wa-nombre" id="waNombre"></div>
+                <div class="wa-numero" id="waNumero"></div>
+            </div>
+            <div class="modal-acciones">
+                <button type="button" class="btn btn-fantasma" onclick="filaWa.close()">Terminar</button>
+                <button type="button" class="btn btn-fantasma" onclick="moverWa(1)">Saltar</button>
+                <button type="button" class="btn btn-primario" id="waAbrir" onclick="abrirWaActual()">Abrir WhatsApp</button>
+            </div>
         </div>
     </dialog>
 
@@ -142,10 +164,12 @@ $img = $base . '/webService/wwwroot/img';
                     <td>${celdaGrupo}</td>
                     <td><div class="acciones">
                         <button class="icon-btn correo" title="${a.CorreoTutor || a.CorreoTutor2 ? 'Enviar matrícula por correo' : 'Sin correo de tutor'}" ${a.CorreoTutor || a.CorreoTutor2 ? '' : 'disabled'}><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></button>
+                        <button class="icon-btn wa" title="${tieneWa(a) ? 'Enviar matrícula por WhatsApp' : 'Sin WhatsApp de tutor'}" ${tieneWa(a) ? '' : 'disabled'}><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button>
                         <button class="icon-btn editar" title="Editar"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></svg></button>
                         <button class="icon-btn borrar" title="Eliminar"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
                     </div></td>`;
                 tr.querySelector('.correo').addEventListener('click', () => enviarMatricula(a));
+                tr.querySelector('.wa').addEventListener('click', () => iniciarFilaWa([a]));
                 tr.querySelector('.editar').addEventListener('click', () => abrirEdicion(a));
                 tr.querySelector('.borrar').addEventListener('click', () => eliminar(a));
                 filas.appendChild(tr);
@@ -176,6 +200,8 @@ $img = $base . '/webService/wwwroot/img';
             document.getElementById('grado').value = a.IdGrupo ?? '';
             document.getElementById('correo_tutor').value = a.CorreoTutor ?? '';
             document.getElementById('correo_tutor2').value = a.CorreoTutor2 ?? '';
+            document.getElementById('tel_tutor').value = a.TelefonoTutor ?? '';
+            document.getElementById('tel_tutor2').value = a.TelefonoTutor2 ?? '';
             modal.showModal();
         }
 
@@ -191,6 +217,8 @@ $img = $base . '/webService/wwwroot/img';
             fd.append('IdGrupo', grado.value);
             fd.append('CorreoTutor', correo_tutor.value);
             fd.append('CorreoTutor2', correo_tutor2.value);
+            fd.append('TelefonoTutor', tel_tutor.value);
+            fd.append('TelefonoTutor2', tel_tutor2.value);
             if (id) fd.append('IdCuenta', id);
             const d = await (await fetch(API + '/guardar', { method: 'POST', body: fd })).json();
             window.notifyResponse(d);
@@ -251,6 +279,52 @@ $img = $base . '/webService/wwwroot/img';
             if (fallos.length) msg += `<br>No se enviaron: ${fallos.slice(0, 8).map(f => `${esc(f.a.Nombre)} ${esc(f.a.Paterno)} (${esc(f.msg)})`).join(', ')}${fallos.length > 8 ? '…' : ''}`;
             if (pendientes > 0) msg += `<br>Faltaron ${pendientes}: vuelve a entrar y repite el envío.`;
             window.notify(fallos.length || pendientes ? 'warning' : 'success', msg);
+        }
+
+        // WhatsApp en fila: WhatsApp no deja mandar mensajes solos desde una página, así que se abre el chat de cada
+        // familia (wa.me) con el mensaje escrito y la persona da Enviar. Una entrada por número (hasta 2 por alumno).
+        const filaWa = document.getElementById('filaWa');
+        const tieneWa = a => !!(a.TelefonoTutor || a.TelefonoTutor2);
+        let colaWa = [], posWa = 0;
+
+        function mensajeWa(a) {
+            const portal = location.origin + (window.BASE_URL || '') + '/auth/entrar';
+            return `Hola, le escribimos del Colegio del Bosque.\n\nLa matrícula de ${a.Nombre} ${a.Paterno} es: *${a.Matricula}*\n\n`
+                 + `Con ella puede entrar al portal de familias para ver calificaciones, pagos y boletos: ${portal}\n\n`
+                 + 'La matrícula es personal, por favor no la comparta.';
+        }
+
+        function abrirFilaWa() {
+            const lista = filtrados().filter(tieneWa);
+            if (!lista.length) { window.notify('warning', 'Ningún alumno de la lista tiene WhatsApp de tutor.'); return; }
+            iniciarFilaWa(lista);
+        }
+
+        function iniciarFilaWa(alumnos) {
+            colaWa = alumnos.flatMap(a => [a.TelefonoTutor, a.TelefonoTutor2].filter(Boolean).map(tel => ({ a, tel })));
+            posWa = 0;
+            pintarWa();
+            filaWa.showModal();
+        }
+
+        function pintarWa() {
+            const fin = posWa >= colaWa.length;
+            document.getElementById('waAvance').textContent = fin ? `Listo: ${colaWa.length} de ${colaWa.length}.` : `${posWa + 1} de ${colaWa.length}`;
+            document.getElementById('waNombre').textContent = fin ? 'Ya no quedan familias en la fila.' : `${colaWa[posWa].a.Nombre} ${colaWa[posWa].a.Paterno} · ${colaWa[posWa].a.Matricula}`;
+            document.getElementById('waNumero').textContent = fin ? '' : colaWa[posWa].tel.replace(/(\d{2})(\d{4})(\d{4})/, '$1 $2 $3');
+            const btn = document.getElementById('waAbrir');
+            btn.disabled = fin;
+            btn.textContent = 'Abrir WhatsApp';
+        }
+
+        function moverWa(n) { posWa = Math.min(posWa + n, colaWa.length); pintarWa(); }
+
+        function abrirWaActual() {
+            if (posWa >= colaWa.length) return;
+            const { a, tel } = colaWa[posWa];
+            window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(mensajeWa(a))}`, '_blank', 'noopener');
+            moverWa(1);
+            if (posWa < colaWa.length) document.getElementById('waAbrir').textContent = 'Siguiente familia';
         }
 
         async function eliminar(a) {

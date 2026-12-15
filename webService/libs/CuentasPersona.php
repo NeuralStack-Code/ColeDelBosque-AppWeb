@@ -18,6 +18,8 @@ trait CuentasPersona
             $persona->Matricula    = (string) Cifrado::decrypt($persona->Matricula);
             $persona->CorreoTutor  = $persona->CorreoTutor  === null ? '' : (string) Cifrado::decrypt($persona->CorreoTutor);
             $persona->CorreoTutor2 = $persona->CorreoTutor2 === null ? '' : (string) Cifrado::decrypt($persona->CorreoTutor2);
+            $persona->TelefonoTutor  = Telefono::decrypt($persona->TelefonoTutor);
+            $persona->TelefonoTutor2 = Telefono::decrypt($persona->TelefonoTutor2);
         }
         return $personas;
     }

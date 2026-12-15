@@ -16,6 +16,8 @@ class Persona extends Model
     public ?string $Materno       = null;   // nunca es obligatorio
     public ?string $CorreoTutor   = null;   // alumnos: a dónde llega el reporte semanal y su matrícula
     public ?string $CorreoTutor2  = null;
+    public ?string $TelefonoTutor  = null;  // alumnos: WhatsApp de los tutores (10 dígitos), por ahí también va la matrícula
+    public ?string $TelefonoTutor2 = null;
     public ?string $NivelesIngles = null;   // maestros: 'basico,medio' (null = no da inglés)
 
     public function nombreCompleto(): string

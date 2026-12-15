@@ -11,6 +11,8 @@ class PadreBusiness extends Entity
     public ?int    $IdCiclo      = null;
     public ?string $CorreoTutor  = null;   // encriptado; null = sin correo
     public ?string $CorreoTutor2 = null;
+    public ?string $TelefonoTutor  = null;   // encriptado; null = sin número
+    public ?string $TelefonoTutor2 = null;
     public ?string $Hoy          = null;   // hora de México (HoraMexico): la base puede estar en UTC
     public ?string $Ahora        = null;
 
@@ -38,6 +40,15 @@ class PadreBusiness extends Entity
         $this->db->addParameter('IdUsuario',    $this->IdUsuario);
         $this->db->addParameter('CorreoTutor',  $this->CorreoTutor);
         $this->db->addParameter('CorreoTutor2', $this->CorreoTutor2);
+        return $this->db->execute();
+    }
+
+    public function savePhones(): array
+    {
+        $this->db->command('sp_padre_guardar_telefonos');
+        $this->db->addParameter('IdUsuario',      $this->IdUsuario);
+        $this->db->addParameter('TelefonoTutor',  $this->TelefonoTutor);
+        $this->db->addParameter('TelefonoTutor2', $this->TelefonoTutor2);
         return $this->db->execute();
     }
 
