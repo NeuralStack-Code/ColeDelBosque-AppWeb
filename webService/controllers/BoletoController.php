@@ -10,6 +10,7 @@
  *   /boleto/validar         → valida un QR leído por la cámara y registra la lectura
  *   /boleto/listarLecturas  → la bitácora de lecturas de un evento
  *   /boleto/familias        → el boleto de cada familia (emite los que falten) para mandarlo por WhatsApp
+ *   /boleto/ver?t=TOKEN     → página pública del boleto (el link del WhatsApp): sin sesión, solo con el token
  * Los boletos los emite el portal de la familia (/padre/boletos): uno por alumno y por evento.
  */
 class BoletoController extends Controller
@@ -159,6 +160,28 @@ class BoletoController extends Controller
             $boleto->TelefonoTutor2 = Telefono::decrypt($boleto->TelefonoTutor2);
         }
         $this->success('Boletos por familia.', ['items' => $boletos]);
+    }
+
+    /**
+     * Página pública de un boleto: la abre el link que se manda por WhatsApp. No pide sesión ni matrícula; el token
+     * (32 caracteres al azar) es la llave. Con adeudo, de baja o con un link que no existe, la página no muestra QR.
+     */
+    public function ver(string $t = ''): void
+    {
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Referrer-Policy: no-referrer');
+        header('Cache-Control: private, no-store');
+
+        $boleto = null;
+        $token = strtolower(trim($t));
+        if (preg_match('/^[0-9a-f]{32}$/', $token)) {
+            $this->api->command('Eventos', 'Boleto', 'Ticket');
+            $this->api->addParameter('Token', 'S', $token);
+            $this->api->addParameter('Hoy',   'D', HoraMexico::today());
+            $result = $this->api->execute();
+            if (!$result->status() && $result->row() !== null) $boleto = BoletoFamilia::fromRow($result->row());
+        }
+        $this->view('site/boleto', ['boleto' => $boleto]);
     }
 
     public function listarLecturas(int $IdEvento): void

@@ -64,7 +64,7 @@ final class CatalogoCodigo
             ],
 
             // Pantallas públicas o de paso: no van en ningún panel ni cuelgan de otra pantalla.
-            'fuera_menu' => ['auth/entrar', 'contacto/index'],
+            'fuera_menu' => ['auth/entrar', 'contacto/index', 'boleto/ver'],
 
             // Acceso distinto de 'perfil'.
             'acceso' => [
@@ -73,7 +73,8 @@ final class CatalogoCodigo
                 'contacto/index'  => 'publico',
                 'contacto/enviar' => 'publico',
                 'recibo/imprimir' => 'sesion',   // el controller decide: quien administra recibos, o el alumno dueño del recibo
-                'boleto/foto'     => 'sesion',   // la ilustración del evento: la ven el administrador y la familia en su boleto
+                'boleto/foto'     => 'publico',  // la ilustración del evento (arte del festival): también la pinta el boleto del link público
+                'boleto/ver'      => 'publico',  // el boleto por su token: el link que se manda por WhatsApp
             ],
 
             // SoloPost distinto de la convención (ver isRead()).

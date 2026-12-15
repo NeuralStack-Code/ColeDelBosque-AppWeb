@@ -316,12 +316,7 @@ $img = $base . '/webService/wwwroot/img';
         // en la computadora se copia la imagen, se abre el chat con el mensaje escrito y ahí se pega (Ctrl+V).
         const modalFamilias = document.getElementById('modalFamilias');
         const famGrupo = document.getElementById('famGrupo');
-        // Compartir (hoja de compartir del sistema) solo en celular; en la computadora se copia la imagen y se abre el chat.
-        const esCelular = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        const puedeCompartir = esCelular && (() => {
-            try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob()], 'b.png', { type: 'image/png' })] }); }
-            catch { return false; }
-        })();
+        const puedeCompartir = false;   // el boleto va como link en el mensaje: ya no se comparte la imagen
         let familias = [];
         const enviados = new Set();   // "IdCuenta-tel" ya mandados en esta pantalla (solo para marcar el avance)
 
@@ -330,9 +325,8 @@ $img = $base . '/webService/wwwroot/img';
 
         async function verFamilias(ev) {
             document.getElementById('familiasTitulo').textContent = 'Boletos por familia · ' + ev.Nombre;
-            document.getElementById('famAyuda').innerHTML = puedeCompartir
-                ? 'Toca <strong>Compartir</strong>, elige WhatsApp y el chat de la familia (el número está en la lista): el boleto se va como imagen con su mensaje.'
-                : 'Da clic en <strong>WhatsApp</strong>: se copia la imagen del boleto y se abre el chat con el mensaje escrito. Ahí pega la imagen con <strong>Ctrl+V</strong> y da Enviar.';
+            document.getElementById('famAyuda').innerHTML =
+                'Da clic en <strong>WhatsApp</strong>: se abre el chat de la familia con el mensaje y el <strong>link de su boleto</strong> ya escritos. Solo da Enviar.';
             document.getElementById('filasFamilias').innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
             modalFamilias.showModal();
             let r;
@@ -404,7 +398,7 @@ $img = $base . '/webService/wwwroot/img';
             document.getElementById('famFilaTel').textContent = fin ? '' : telBonito(filaBoletos[posFila].tel);
             const btn = document.getElementById('famFilaEnviar');
             btn.disabled = fin;
-            btn.textContent = puedeCompartir ? 'Compartir boleto' : 'Abrir WhatsApp y copiar boleto';
+            btn.textContent = 'Abrir WhatsApp';
         }
 
         function moverFilaBoletos() { posFila = Math.min(posFila + 1, filaBoletos.length); pintarFilaBoletos(); }
@@ -417,44 +411,26 @@ $img = $base . '/webService/wwwroot/img';
             if (ok) moverFilaBoletos(); else pintarFilaBoletos();
         }
 
+        function linkBoleto(f) { return `${location.origin}${window.BASE_URL || ''}/boleto/ver?t=${f.Token}`; }
+
+        // Dos caminos para la familia: el link directo al boleto (sin pedir nada) y el portal con la matrícula.
         function mensajeBoleto(f) {
             const [dia, fecha] = Boleto.fecha(f.Fecha);
             const cuando = [dia && `${dia} ${fecha}`, f.Hora && Boleto.hora(f.Hora)].filter(Boolean).join(', ');
             const donde = [f.Lugar, f.LugarDetalle].filter(Boolean).join(', ');
-            return `Hola, le escribimos del *Colegio del Bosque*.\n\nLe enviamos el *boleto de ${f.Alumno}* para el *${f.Nombre}*`
+            return `Hola, le escribimos del *Colegio del Bosque*.\n\nEste es el *boleto de ${f.Alumno}* para el *${f.Nombre}*`
                  + (cuando ? `\n*Fecha:* ${cuando}` : '') + (donde ? `\n*Lugar:* ${donde}` : '')
-                 + `\n\nPresente el código QR en la entrada (impreso o en el celular). Es el acceso de toda la familia y vale una sola vez.`;
+                 + `\n\n*Toque este link para ver su boleto con el código QR:*\n${linkBoleto(f)}`
+                 + `\n\nTambién lo encuentra en el *Portal de alumnos* de la página del colegio, entrando con la matrícula del alumno.`
+                 + `\n\nPresente el QR en la entrada (impreso o en el celular). Es el acceso de toda la familia y vale una sola vez.`;
         }
 
+        // El mensaje ya lleva el link del boleto: solo se abre el chat con el texto escrito (en celular abre la app).
         async function mandarBoleto(f, tel, boton) {
-            boton.disabled = true;
-            try {
-                if (puedeCompartir) {
-                    const file = new File([await Boleto.imagen(f)], Boleto.archivo(f), { type: 'image/png' });
-                    try { await navigator.clipboard?.writeText(mensajeBoleto(f)); } catch {}
-                    await navigator.share({ files: [file], text: mensajeBoleto(f) });
-                } else {
-                    // El chat se abre primero (dentro del clic, si no el navegador lo bloquea) y la imagen se copia en paralelo
-                    window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(mensajeBoleto(f))}`, '_blank', 'noopener');
-                    let copiada = false;
-                    try {
-                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': Boleto.imagen(f) })]);
-                        copiada = true;
-                    } catch {}
-                    if (!copiada) await Boleto.descargar(f);
-                    window.notify('info', copiada
-                        ? `Boleto de ${esc(f.Alumno)} copiado: pégalo en el chat con Ctrl+V.`
-                        : `Boleto de ${esc(f.Alumno)} descargado: adjúntalo en el chat desde tus descargas.`);
-                }
-                enviados.add(f.IdCuenta + '-' + tel);
-                return true;
-            } catch (e) {
-                if (e?.name !== 'AbortError') window.notify('error', 'No se pudo preparar el boleto. Intenta de nuevo.');
-                return false;
-            } finally {
-                boton.disabled = false;
-                pintarFamilias();
-            }
+            const w = window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(mensajeBoleto(f))}`, '_blank', 'noopener');
+            enviados.add(f.IdCuenta + '-' + tel);
+            pintarFamilias();
+            return true;
         }
     </script>
 </body>

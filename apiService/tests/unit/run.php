@@ -59,8 +59,9 @@ foreach ($codigo['componentes'] as $clave => $c) {
 }
 $publicos = array_keys(array_filter($codigo['metodos'] + $codigo['vistas'], fn($m) => ($m['acceso'] ?? '') === 'publico'));
 sort($publicos);
-ok($publicos === ['auth/entrar', 'auth/salir', 'contacto/enviar', 'contacto/index'],
-   'Solo entrar, salir y contacto son públicos (son: ' . implode(', ', $publicos) . ')');
+// boleto/ver: el link del boleto que se manda por WhatsApp (la llave es el token). boleto/foto: el arte del festival.
+ok($publicos === ['auth/entrar', 'auth/salir', 'boleto/foto', 'boleto/ver', 'contacto/enviar', 'contacto/index'],
+   'Solo entrar, salir, contacto y el boleto del link son públicos (son: ' . implode(', ', $publicos) . ')');
 $sensibles = array_keys(array_filter($codigo['metodos'] + $codigo['vistas'], fn($m) => (int) ($m['sensible'] ?? 0) === 1));
 foreach (['cuenta/guardar', 'cuenta/perfiles', 'perfilacceso/guardar'] as $s) {
     ok(in_array($s, $sensibles, true), "$s es sensible (solo lo concede un administrador del sistema)");

@@ -16,6 +16,7 @@ class BoletoBusiness extends Entity
     public ?string $ImagenTipo   = null;
     public int     $Activo       = 1;
     public string  $Codigo       = '';     // lo que leyó la cámara
+    public string  $Token        = '';     // el boleto de la página pública /boleto/ver
     public ?string $Hoy          = null;   // hora de México (la base puede estar en UTC)
     public ?string $Ahora        = null;
 
@@ -76,6 +77,15 @@ class BoletoBusiness extends Entity
         $this->db->addParameter('IdEvento', $this->IdEvento);
         $this->db->addParameter('Hoy',      $this->Hoy);
         $this->db->addParameter('Ahora',    $this->Ahora);
+        return $this->db->execute();
+    }
+
+    /** El boleto por su token (la página pública del link de WhatsApp). No emite nada. */
+    public function ticket(): array
+    {
+        $this->db->command('sp_boleto_ver');
+        $this->db->addParameter('Token', $this->Token);
+        $this->db->addParameter('Hoy',   $this->Hoy);
         return $this->db->execute();
     }
 
