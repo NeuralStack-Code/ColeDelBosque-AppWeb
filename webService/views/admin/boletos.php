@@ -422,7 +422,7 @@ $img = $base . '/webService/wwwroot/img';
             const cuando = [dia && `${dia} ${fecha}`, f.Hora && Boleto.hora(f.Hora)].filter(Boolean).join(', ');
             const donde = [f.Lugar, f.LugarDetalle].filter(Boolean).join(', ');
             return `Hola, le escribimos del *Colegio del Bosque*.\n\nLe enviamos el *boleto de ${f.Alumno}* para el *${f.Nombre}*`
-                 + (cuando ? `\n📅 ${cuando}` : '') + (donde ? `\n📍 ${donde}` : '')
+                 + (cuando ? `\n*Fecha:* ${cuando}` : '') + (donde ? `\n*Lugar:* ${donde}` : '')
                  + `\n\nPresente el código QR en la entrada (impreso o en el celular). Es el acceso de toda la familia y vale una sola vez.`;
         }
 
