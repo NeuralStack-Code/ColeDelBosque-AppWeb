@@ -66,8 +66,10 @@ $img      = $base . '/webService/wwwroot/img';
                     </div>
                 </div>
                 <iframe class="mapa" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3766.114947476909!2d-99.51624072533004!3d19.277366845621135!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85cdf5c27a1ed76b%3A0x499ca042bfc9f5be!2sSalida%20de%20Tultepec!5e0!3m2!1ses!2smx!4v1722023698948!5m2!1ses!2smx" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-                <h4 style="font-family:var(--fuente-titulo);margin-bottom:12px;">Nuestras redes sociales</h4>
+                <h4 style="font-family:var(--fuente-titulo);margin-bottom:12px;">Contáctanos y síguenos</h4>
+                <p class="redes-nota">¿Dudas o informes? Escríbenos por WhatsApp al <strong>722 906 4022</strong>; con gusto te atendemos.</p>
                 <div class="redes-contacto">
+                    <a class="wa" href="https://wa.me/527229064022?text=<?= rawurlencode('Hola, me gustaría recibir informes del Colegio del Bosque.') ?>" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.5 15.3L2 22l4.8-1.3A10 10 0 1 0 12 2Zm0 18.3c-1.5 0-3-.4-4.3-1.2l-.3-.2-2.9.8.8-2.8-.2-.3A8.3 8.3 0 1 1 12 20.3Zm4.6-6.2c-.3-.1-1.7-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1-1.5-.8-2.5-1.4-3.5-3.1-.3-.5.3-.5.8-1.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.9.9-1 2.1-1 2.3.1 1.5 1.1 2.9 1.2 3.1.2.2 2.2 3.4 5.3 4.7 2 .8 2.7.9 3.7.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.1-1.4l-.5-.2Z"/></svg> WhatsApp</a>
                     <a class="fb" href="https://www.facebook.com/profile.php?id=100063510279404"><img src="<?= $img ?>/facebook-icon.png" alt=""> Facebook</a>
                     <a class="ig" href="#"><img src="<?= $img ?>/Instagram-Icon.png" alt=""> Instagram</a>
                 </div>

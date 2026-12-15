@@ -74,7 +74,8 @@
     box-shadow: var(--sombra-sm);
 }
 
-.redes-contacto { display: flex; gap: 12px; }
+.redes-nota { margin: -4px 0 12px; font-size: .92rem; color: var(--texto-suave); }
+.redes-contacto { display: flex; flex-wrap: wrap; gap: 12px; }
 .redes-contacto a {
     display: inline-flex; align-items: center; gap: .5em;
     font-family: var(--fuente-titulo); font-weight: 600; font-size: .92rem;
@@ -82,6 +83,8 @@
     transition: transform .2s ease, box-shadow .2s ease;
 }
 .redes-contacto a:hover { transform: translateY(-3px); box-shadow: var(--sombra-md); }
+.redes-contacto .wa { background: #128c4a; color: #fff; }   /* verde WhatsApp oscuro: el texto blanco se lee bien */
+.redes-contacto .wa svg { width: 20px; height: 20px; }
 .redes-contacto .fb { background: #1877f2; }
 .redes-contacto .ig { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
 .redes-contacto img { width: 20px; height: 20px; filter: brightness(0) invert(1); }
