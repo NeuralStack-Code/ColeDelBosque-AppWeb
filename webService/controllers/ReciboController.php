@@ -64,7 +64,7 @@ class ReciboController extends Controller
         $destinatario = in_array($recibo->DestinatarioTipo, Recibo::RECIPIENTS, true) ? $recibo->DestinatarioTipo : 'escuela';
         $this->ensure($recibo->Monto > 0, 'El monto debe ser mayor a 0.');
         if ($destinatario !== 'escuela') $this->ensure((int) $recibo->IdCuenta > 0, "Selecciona el $destinatario destinatario.");
-        $fecha = $recibo->Fecha === '' ? date('Y-m-d H:i:s') : str_replace('T', ' ', $recibo->Fecha);
+        $fecha = $recibo->Fecha === '' ? HoraMexico::timestamp() : str_replace('T', ' ', $recibo->Fecha);
 
         if (!$recibo->IdRecibo) {
             $this->api->command('Pagos', 'Recibo', 'Insert');

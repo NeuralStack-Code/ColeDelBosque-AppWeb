@@ -251,6 +251,46 @@
     });
 
     /* ───────────── Carga ───────────── */
+    /**
+     * Finanzas del mes y por cobrar por grupo (solo si el perfil ve esas secciones). Pide lo mismo que la pantalla de
+     * Finanzas y hace las cuentas con finanzas.js, así los dos dan los mismos números.
+     */
+    async function pintarFinanzas() {
+        const pedir = url => fetch(window.BASE_URL + url).then(r => r.json()).catch(() => null);
+        if ($('f-efectivo')) {
+            const d = await pedir('/recibo/listar');
+            if (d && d.success) {
+                const m = Finanzas.mes(d.data.items || [], Finanzas.mesActual());
+                const [anio, mes] = Finanzas.mesActual().split('-');
+                $('db-fin-sub').textContent = `${MESES[+mes - 1].replace(/^./, c => c.toUpperCase())} ${anio}`;
+                $('f-efectivo').textContent = money(m.efectivo);
+                $('f-transferencia').textContent = money(m.transferencia);
+                $('f-gastos').textContent = money(m.gastos);
+                $('f-balance').textContent = (m.balance < 0 ? '−' : '') + money(Math.abs(m.balance));
+            } else {
+                $('db-fin-sub').textContent = 'No se pudieron cargar las finanzas.';
+            }
+        }
+        if ($('db-deb-filas')) {
+            const [l, c] = await Promise.all([pedir('/colegiatura/listar'), pedir('/colegiatura/catalogos')]);
+            if (!l || !l.success) { $('db-deb-sub').textContent = 'No se pudo cargar lo que se debe.'; return; }
+            const { alumnos, total } = Finanzas.porCobrar(l.data.items || []);
+            const grupos = (c && c.data && c.data.grupos) || [];
+            const orden = id => { const i = grupos.findIndex(g => String(g.IdGrupo) === String(id)); return i < 0 ? 999 : i; };
+            const nombre = id => nombreGrupo(grupos.find(g => String(g.IdGrupo) === String(id))?.Grado || (id ? 'Grupo ' + id : 'Sin grupo'));
+            const filas = Finanzas.porGrupo(alumnos).sort((a, b) => orden(a.grupo) - orden(b.grupo));
+            $('m-cobrar') && ($('m-cobrar').textContent = moneyShort(total), $('m-cobrar').title = money(total));
+            $('db-deb-sub').textContent = total ? `${money(total)} en total, de lo vencido y de este mes` : 'Nadie debe nada a la fecha.';
+            $('db-deb-filas').replaceChildren(...filas.map(g => {
+                const tr = el('tr');
+                const th = el('th', null, nombre(g.grupo));
+                th.scope = 'row';
+                tr.append(th, el('td', null, num(g.alumnos)), el('td', 'td-vencidas', money(g.total)));
+                return tr;
+            }));
+        }
+    }
+
     (async function cargar() {
         let result;
         try {
@@ -277,10 +317,9 @@
         $('m-alumnos-lbl').title = activo ? `Ciclo ${activo.Ciclo}` : '';
         $('m-maestros').textContent = num(r.Maestros);
         $('m-grupos').textContent = num(r.Grupos);
-        $('m-saldo').textContent = moneyShort(r.Saldo);   // sin centavos para que quepa en la tarjeta
-        $('m-saldo').title = money(r.Saldo);
 
         pintarColegiaturas(d.colegiaturasMes || [], r.Ciclo, d.hoy);
+        pintarFinanzas();
         pintarCiclos(ciclos);
         pintarGrupos(d.alumnosPorGrupo || [], r.Ciclo);
     })();

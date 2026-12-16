@@ -350,3 +350,30 @@ dialog.modal.ancho { max-width: 1080px; }   /* modales con tabla (desglose, esta
 .wa-fila .wa-nombre { font-weight: 700; }
 .wa-fila .wa-numero { font-size: 1.1rem; letter-spacing: 1px; margin-top: 4px; }
 .wa-fila .modal-acciones { flex-wrap: wrap; }
+
+/* ---- Finanzas: mes, tarjetas con desglose, por cobrar y chips de tipo (views/admin/recibos.php) ---- */
+.fin-botones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.fin-botones select { padding: .55em .8em; border: 1px solid var(--borde); border-radius: 10px; font: inherit; background: #fff; }
+.fin-mes { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-weight: 700; }
+.fin-mes select { padding: .5em .8em; border: 1px solid var(--borde); border-radius: 10px; font: inherit; font-weight: 700; background: #fff; }
+.fin-kpis .kpi { font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.fin-kpis .kpi:hover { transform: translateY(-2px); box-shadow: var(--sombra-md); }
+.fin-kpis .kpi.activo { outline: 2px solid var(--azul-marca); outline-offset: 2px; }
+.fin-kpis .kpi small { display: block; margin-top: 8px; font-size: .8rem; color: var(--texto-suave); }
+.fin-desglose { background: #fff; border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra-sm); padding: 18px 20px; margin-bottom: 22px; max-height: 420px; overflow: auto; }
+.fin-desglose h4 { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 1rem; }
+.fin-desglose details { margin-top: 12px; } .fin-desglose summary { cursor: pointer; color: var(--azul-marca); font-weight: 700; }
+.tabla .num { text-align: right; white-space: nowrap; }
+.fin-sub { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 12px; }
+.fin-sub h3 { font-family: var(--fuente-titulo); font-size: 1.3rem; }
+.fin-grupo td { background: var(--fondo-alt); font-weight: 800; }
+.fin-rojo { color: var(--rojo); } .fin-verde { color: var(--verde); }
+.fin-nota { display: block; font-size: .85rem; color: var(--texto-suave); margin-top: 8px; }
+.fin-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.fin-chip { border: 1px solid var(--borde); background: #fff; color: var(--texto-suave); border-radius: 999px; padding: .45em 1em; font: inherit; font-weight: 700; cursor: pointer; }
+.fin-chip.activo { background: var(--azul-marca); border-color: var(--azul-marca); color: #fff; }
+@media (max-width: 640px) {
+    .fin-kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .fin-kpis .kpi { padding: 14px; }
+    .fin-kpis .kpi .val { font-size: 1.2rem; }
+}

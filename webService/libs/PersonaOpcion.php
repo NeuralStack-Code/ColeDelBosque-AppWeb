@@ -4,4 +4,6 @@ class PersonaOpcion extends Model
 {
     public ?int   $IdCuenta = null;
     public string $Nombre   = '';
+    public ?int   $IdGrupo  = null;   // solo alumnos: para filtrar la lista por grupo
+    public ?string $Grupo   = null;
 }

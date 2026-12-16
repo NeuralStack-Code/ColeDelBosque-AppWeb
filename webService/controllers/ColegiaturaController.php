@@ -98,7 +98,7 @@ class ColegiaturaController extends Controller
         $this->api->addParameter('Monto',      'N', $abono);
         $this->api->addParameter('TipoPago',   'S', $TipoPago);
         $this->api->addParameter('Comentario', 'S', $comentario);
-        $this->api->addParameter('Fecha',      'S', date('Y-m-d H:i:s'));
+        $this->api->addParameter('Fecha',      'S', HoraMexico::timestamp());
         $this->api->addParameter('Completa',   'B', $completa);
         $this->api->addParameter('Recargo',    'N', $pago->RecargoCalc);
         $result = $this->api->execute();

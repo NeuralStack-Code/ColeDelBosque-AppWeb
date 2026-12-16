@@ -245,3 +245,12 @@
     .db-cols-ciclo { gap: 6px; }
     .db-cols-ciclo .db-mes { font-size: .66rem; }
 }
+
+/* ---- Finanzas del mes (las cuatro cifras de la pantalla de Finanzas) ---- */
+.db-fin { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 14px; }
+.db-fin-item { border: 1px solid var(--borde); border-left: 4px solid var(--borde); border-radius: 12px; padding: 12px 14px; }
+.db-fin-item span { display: block; font-size: .82rem; color: var(--texto-suave); }
+.db-fin-item strong { display: block; font-size: 1.3rem; margin-top: 4px; }
+.db-fin-item.ingreso { border-left-color: var(--db-pagadas); } .db-fin-item.ingreso strong { color: var(--db-pagadas); }
+.db-fin-item.egreso  { border-left-color: var(--db-vencidas); } .db-fin-item.egreso strong { color: var(--db-vencidas); }
+.db-fin-item.saldo   { border-left-color: var(--db-ciclo); } .db-fin-item.saldo strong { color: var(--db-ciclo); }

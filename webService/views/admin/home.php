@@ -75,7 +75,7 @@ function olaSep(string $fill = 'rgba(91,62,224,.07)'): void { ?>
             <?php if (can('recibo/index')): ?>
             <a class="acceso" href="<?= $base ?>/recibo/index">
                 <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span>
-                <span class="a-txt"><strong>Finanzas</strong><span>Recibos: ingresos y egresos</span></span>
+                <span class="a-txt"><strong>Finanzas</strong><span>Por cobrar, ingresos y gastos</span></span>
                 <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
             </a>
             <?php endif; ?>
@@ -131,8 +131,50 @@ function olaSep(string $fill = 'rgba(91,62,224,.07)'): void { ?>
         <?php if (can('alumno/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/alumno/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg></span><div><div class="s-num" id="m-alumnos">—</div><div class="s-lbl" id="m-alumnos-lbl">Alumnos</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg></span><div><div class="s-num" id="m-alumnos">—</div><div class="s-lbl" id="m-alumnos-lbl">Alumnos</div></div></div><?php endif; ?>
         <?php if (can('docente/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/docente/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg></span><div><div class="s-num" id="m-maestros">—</div><div class="s-lbl">Maestros</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg></span><div><div class="s-num" id="m-maestros">—</div><div class="s-lbl">Maestros</div></div></div><?php endif; ?>
         <?php if (can('grupo/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/grupo/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><div class="s-num" id="m-grupos">—</div><div class="s-lbl">Grupos</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><div class="s-num" id="m-grupos">—</div><div class="s-lbl">Grupos</div></div></div><?php endif; ?>
-        <?php if (can('recibo/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/recibo/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="s-num" id="m-saldo">—</div><div class="s-lbl">Saldo actual</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="s-num" id="m-saldo">—</div><div class="s-lbl">Saldo actual</div></div></div><?php endif; ?>
+        <?php if (can('colegiatura/index')): ?><?php if (can('recibo/index')): ?><a class="stat-card db-stat-link" href="<?= $base ?>/recibo/index"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="s-num" id="m-cobrar">—</div><div class="s-lbl">Por cobrar</div></div></a><?php else: ?><div class="stat-card"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="s-num" id="m-cobrar">—</div><div class="s-lbl">Por cobrar</div></div></div><?php endif; ?><?php endif; ?>
     </section>
+
+    <!-- Finanzas: el mes (efectivo, transferencia, gastos, balance) y lo que debe cada grupo. Mismas cuentas que Finanzas (finanzas.js) -->
+    <?php if (can('recibo/index') || can('colegiatura/index')): ?>
+    <section class="db-wrap db-dos">
+        <?php if (can('recibo/index')): ?>
+        <div class="dash-card db-card" aria-labelledby="db-fin-tit">
+            <header class="db-head">
+                <div>
+                    <h3 class="db-tit" id="db-fin-tit">Finanzas del mes</h3>
+                    <p class="db-sub" id="db-fin-sub">Cargando…</p>
+                </div>
+            </header>
+            <div class="db-fin">
+                <div class="db-fin-item ingreso"><span>Efectivo</span><strong id="f-efectivo">—</strong></div>
+                <div class="db-fin-item ingreso"><span>Transferencia</span><strong id="f-transferencia">—</strong></div>
+                <div class="db-fin-item egreso"><span>Gastos</span><strong id="f-gastos">—</strong></div>
+                <div class="db-fin-item saldo"><span>Balance</span><strong id="f-balance">—</strong></div>
+            </div>
+            <a class="db-link" href="<?= $base ?>/recibo/index">Ver finanzas <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+        </div>
+        <?php endif; ?>
+        <?php if (can('colegiatura/index')): ?>
+        <div class="dash-card db-card" aria-labelledby="db-deb-tit">
+            <header class="db-head">
+                <div>
+                    <h3 class="db-tit" id="db-deb-tit">Por cobrar por grupo</h3>
+                    <p class="db-sub" id="db-deb-sub">Cargando…</p>
+                </div>
+            </header>
+            <div class="db-tabla-scroll">
+                <table class="db-tabla">
+                    <thead><tr><th scope="col">Grupo</th><th scope="col">Alumnos que deben</th><th scope="col">Debe</th></tr></thead>
+                    <tbody id="db-deb-filas"></tbody>
+                </table>
+            </div>
+            <?php if (can('recibo/index')): ?>
+            <a class="db-link" href="<?= $base ?>/recibo/index">Ver quién debe <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
 
     <!-- Colegiaturas por mes -->
     <section class="db-wrap" aria-labelledby="db-col-tit">
@@ -207,6 +249,7 @@ function olaSep(string $fill = 'rgba(91,62,224,.07)'): void { ?>
                 .finally(() => location.href = window.BASE_URL + '/auth/entrar');
         }
     </script>
+    <script src="<?= $base ?>/webService/wwwroot/<?= $ver('JavaScript/finanzas.js') ?>"></script>
     <script src="<?= $base ?>/webService/wwwroot/<?= $ver('JavaScript/dashboard.js') ?>"></script>
 </body>
 </html>
