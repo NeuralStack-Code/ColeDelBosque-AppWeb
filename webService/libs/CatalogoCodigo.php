@@ -85,7 +85,7 @@ final class CatalogoCodigo
 
             // Solo un perfil EsAdmin (Desarrollador) los puede conceder.
             'sensible' => [
-                'cuenta/guardar', 'cuenta/eliminar', 'cuenta/perfiles',
+                'cuenta/guardar', 'cuenta/eliminar', 'cuenta/perfiles', 'cuenta/cerrarSesiones',
                 'perfilacceso/index', 'perfilacceso/guardar', 'perfilacceso/eliminar', 'perfilacceso/objetos',
                 'tablas/index', 'tablas/listar', 'tablas/ver',
             ],

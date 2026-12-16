@@ -37,6 +37,8 @@ class AuthController extends Controller
             if ((int) $perfil['Activo'] === 1) { $principal = $perfil; break; }
         }
 
+        $version = SesionCuenta::version($this->db, (int) $sesion->IdCuenta);   // para saber después si la cerraron
+
         session_regenerate_id(true);
         $_SESSION = [];
         $_SESSION['usuario']   = $sesion->displayName();
@@ -44,6 +46,7 @@ class AuthController extends Controller
         $_SESSION['id_cuenta'] = $sesion->IdCuenta;             // la cuenta (sus perfiles)
         $_SESSION['perfil']    = (string) ($principal['Nombre'] ?? '');
         $_SESSION['inicio']    = (string) ($principal['Inicio'] ?? '');
+        $_SESSION['sesion_version'] = $version ?? 0;
 
         $this->success('Bienvenido, ' . $sesion->displayName() . '.', ['redirect' => $this->home()]);
     }

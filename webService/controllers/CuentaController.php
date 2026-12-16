@@ -8,6 +8,7 @@
  *   /cuenta/guardar    → alta o cambio
  *   /cuenta/perfiles   → reemplaza los perfiles de una cuenta (el procedure aplica "nadie da lo que no tiene")
  *   /cuenta/eliminar   → baja de la cuenta con todo lo suyo (colegiaturas, calificaciones, recibos)
+ *   /cuenta/cerrarSesiones → saca a quien esté dentro con esa cuenta, en todos sus dispositivos (libs/SesionCuenta.php)
  * Las URLs anteriores /perfil/index y /desarrollador/perfiles redirigen aquí (tabla Rutas).
  */
 class CuentaController extends Controller
@@ -121,6 +122,21 @@ class CuentaController extends Controller
 
         if (!$result->status()) {
             $this->success('Perfiles de la cuenta actualizados. Aplican desde su siguiente petición.');
+        } else {
+            $this->failure($result);
+        }
+    }
+
+    /** Cierra todas las sesiones abiertas de la cuenta: en su siguiente petición, cada una vuelve a /auth/entrar. */
+    public function cerrarSesiones(int $IdCuenta): void
+    {
+        $this->ensure($IdCuenta > 0, 'Cuenta no válida.');
+        $this->api->command('Sistema', 'Cuenta', 'CloseSessions');
+        $this->api->addParameter('IdCuenta', 'I', $IdCuenta);
+        $result = $this->api->execute();
+
+        if (!$result->status()) {
+            $this->success('Sesiones cerradas. Quien estaba dentro con esa cuenta tendrá que volver a entrar.');
         } else {
             $this->failure($result);
         }

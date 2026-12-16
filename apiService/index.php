@@ -48,6 +48,7 @@ try {
 
     $db = conexionPrincipal();                       // el catálogo vive en la base del colegio
     Loader::activate('framework');                   // sus business (Objeto, Catalogo, PerfilAcceso)
+    SesionCuenta::revisar($db);                      // si cerraron las sesiones de esta cuenta, se sale antes del catálogo
     $decision = Catalog::resolve($db, $resource, $action);
     Catalog::enforce($decision);
 

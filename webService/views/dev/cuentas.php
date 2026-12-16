@@ -151,10 +151,12 @@ $img = $base . '/webService/wwwroot/img';
                     <td><span class="${estClass}">${a.EstatusNombre ?? est}</span></td>
                     <td><div class="acciones">
                         <button class="icon-btn perfiles" title="Perfiles" aria-label="Perfiles de la cuenta"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></button>
+                        <button class="icon-btn sesiones" title="Cerrar sesiones" aria-label="Cerrar sus sesiones en todos sus dispositivos"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
                         <button class="icon-btn editar" title="Editar"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></svg></button>
                         <button class="icon-btn borrar" title="Eliminar"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
                     </div></td>`;
                 tr.querySelector('.perfiles').addEventListener('click', () => abrirPerfiles(a));
+                tr.querySelector('.sesiones').addEventListener('click', () => cerrarSesiones(a));
                 tr.querySelector('.editar').addEventListener('click', () => abrirEdicion(a));
                 tr.querySelector('.borrar').addEventListener('click', () => eliminar(a));
                 filas.appendChild(tr);
@@ -194,6 +196,14 @@ $img = $base . '/webService/wwwroot/img';
             window.notifyResponse(result);
             if (result.success) { modal.close(); cargar(); }
         });
+
+        // Saca a quien esté dentro con esta cuenta, en cualquier dispositivo (en su siguiente clic vuelve a entrar).
+        async function cerrarSesiones(a) {
+            if (!await window.confirmar(`¿Cerrar todas las sesiones de ${a.NombreCompleto}? Quien esté dentro con esta cuenta, en cualquier dispositivo, tendrá que volver a entrar con su matrícula.`)) return;
+            const fd = new FormData(); fd.append('IdCuenta', a.IdCuenta);
+            const result = await (await fetch(API + '/cerrarSesiones', { method: 'POST', body: fd })).json();
+            window.notifyResponse(result);
+        }
 
         async function eliminar(a) {
             if (!await window.confirmar(`¿Eliminar la cuenta de ${a.NombreCompleto} (${nombreRol(a.IdPermiso)})? Se borrarán también sus colegiaturas, calificaciones y recibos.`)) return;

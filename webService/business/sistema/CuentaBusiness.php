@@ -76,6 +76,14 @@ class CuentaBusiness extends Entity
         return $this->db->execute();
     }
 
+    /** Cierra todas las sesiones abiertas de la cuenta (sube cuenta.sesion_version). 'notfound'. */
+    public function closeSessions(): array
+    {
+        $this->db->command('sp_cuenta_cerrar_sesiones');
+        $this->db->addParameter('IdCuenta', $this->IdCuenta);
+        return $this->db->execute();
+    }
+
     /** Los tipos de cuenta (tabla permisos), con cuántas cuentas tiene cada uno. */
     public function types(): array
     {
