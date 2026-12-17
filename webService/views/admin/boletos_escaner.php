@@ -4,7 +4,8 @@
  * Lee el QR con jsQR (vendor, Apache-2.0) y lo valida en el servidor (/boleto/validar): ahí se decide y se registra.
  * La cámara del navegador solo funciona en https (o en localhost).
  */
-$title = 'Validar boletos | Admin';
+$title = 'Validar boletos | Colegio del Bosque';
+$inicio = Catalog::home();   // su panel: el del administrador o el del maestro, según su perfil
 $extraCss = ['admin.css'];
 $extraJs  = ['vendor/jsQR-1.4.0.js'];
 $img = $base . '/webService/wwwroot/img';
@@ -76,15 +77,15 @@ $img = $base . '/webService/wwwroot/img';
 
     <header class="panel-top">
         <div class="contenedor inner">
-            <a href="<?= $base ?>/dashboard/index" class="marca">
+            <a href="<?= $base . e($inicio) ?>" class="marca">
                 <img src="<?= $img ?>/logo.png" alt="Colegio del Bosque">
-                <span>Colegio del Bosque<small>Panel de administración</small></span>
+                <span>Colegio del Bosque<small>Validar boletos</small></span>
             </a>
             <button class="btn-salir" onclick="cerrarSesion()">Cerrar sesión</button>
         </div>
     </header>
 
-    <a class="volver-panel" href="<?= $base ?><?= can('boleto/index') ? '/boleto/index' : '/dashboard/index' ?>">
+    <a class="volver-panel" href="<?= $base ?><?= can('boleto/index') ? '/boleto/index' : e($inicio) ?>">
         <svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         <?= can('boleto/index') ? 'Volver a eventos' : 'Volver al panel' ?>
     </a>

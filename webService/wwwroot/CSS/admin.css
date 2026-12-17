@@ -123,6 +123,7 @@ body {
 .acceso .a-txt span { color: var(--texto-suave); font-size: .85rem; }
 .acceso .chev { color: var(--texto-suave); opacity: .5; transition: transform .2s ease, opacity .2s ease; }
 .acceso:hover .chev { opacity: 1; transform: translateX(3px); }
+.acceso .a-ico { background: var(--azul-marca); }   /* los que pasen de la lista de colores */
 .acceso:nth-child(1) .a-ico { background: var(--rojo); }
 .acceso:nth-child(2) .a-ico { background: var(--azul-pieza); }
 .acceso:nth-child(3) .a-ico { background: var(--verde); }

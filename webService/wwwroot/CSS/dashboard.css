@@ -57,6 +57,10 @@
 .db-accesos .acceso:nth-child(10) .a-ico { background: #0ea5e9; }
 .db-accesos .acceso:nth-child(11) .a-ico { background: #db2777; }
 .db-accesos .acceso:nth-child(12) .a-ico { background: #65a30d; }
+.db-accesos .acceso:nth-child(13) .a-ico { background: #ea580c; }
+.db-accesos .acceso:nth-child(14) .a-ico { background: #0d9488; }
+.db-accesos .acceso:nth-child(15) .a-ico { background: #7c3aed; }
+.db-accesos .acceso:nth-child(16) .a-ico { background: #e11d48; }
 
 /* Indicadores que llevan a su pantalla */
 .db-stat-link { color: inherit; transition: transform .18s ease, box-shadow .18s ease; }

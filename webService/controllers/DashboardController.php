@@ -11,7 +11,10 @@ class DashboardController extends Controller
 
     public function index(): void
     {
-        $this->view('admin/home', ['nombre' => $this->user() ?? 'Administrador']);
+        $this->view('admin/home', [
+            'nombre'  => $this->user() ?? 'Administrador',
+            'accesos' => Accesos::panel($this->db ? Catalog::menu($this->db) : []),   // lo que su perfil concede
+        ]);
     }
 
     public function resumen(): void

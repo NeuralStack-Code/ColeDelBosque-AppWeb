@@ -44,83 +44,13 @@ function olaSep(string $fill = 'rgba(91,62,224,.07)'): void { ?>
     <nav class="accesos-lista db-accesos" aria-labelledby="db-acc-tit">
         <h2 class="db-acc-tit" id="db-acc-tit">Accesos rápidos</h2>
         <div class="acceso-panel">
-            <?php if (can('alumno/index')): ?>
-            <a class="acceso" href="<?= $base ?>/alumno/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg></span>
-                <span class="a-txt"><strong>Alumnos</strong><span>Altas, edición y bajas</span></span>
+            <?php foreach ($accesos as $acc): /* salen del catálogo: lo que el perfil concede (libs/Accesos.php) */ ?>
+            <a class="acceso" href="<?= $base . e($acc['ruta']) ?>">
+                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?= $acc['icono'] ?></svg></span>
+                <span class="a-txt"><strong><?= e($acc['titulo']) ?></strong><span><?= e($acc['descripcion']) ?></span></span>
                 <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
             </a>
-            <?php endif; ?>
-            <?php if (can('docente/index')): ?>
-            <a class="acceso" href="<?= $base ?>/docente/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg></span>
-                <span class="a-txt"><strong>Maestros</strong><span>Altas, edición y bajas</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('grupo/index')): ?>
-            <a class="acceso" href="<?= $base ?>/grupo/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
-                <span class="a-txt"><strong>Grupos</strong><span>Grupos, materias y maestra</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('materia/index')): ?>
-            <a class="acceso" href="<?= $base ?>/materia/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></span>
-                <span class="a-txt"><strong>Materias</strong><span>Catálogo de materias</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('recibo/index')): ?>
-            <a class="acceso" href="<?= $base ?>/recibo/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span>
-                <span class="a-txt"><strong>Finanzas</strong><span>Por cobrar, ingresos y gastos</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('colegiatura/index')): ?>
-            <a class="acceso" href="<?= $base ?>/colegiatura/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>
-                <span class="a-txt"><strong>Colegiaturas</strong><span>Registro y estatus de pagos</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('boleto/index')): ?>
-            <a class="acceso" href="<?= $base ?>/boleto/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 0 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg></span>
-                <span class="a-txt"><strong>Eventos y boletos</strong><span>Festivales con boleto QR por familia</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('boleto/escaner')): ?>
-            <a class="acceso" href="<?= $base ?>/boleto/escaner">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></span>
-                <span class="a-txt"><strong>Validar boletos</strong><span>Cámara para la entrada del evento</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('ciclo/index')): ?>
-            <a class="acceso" href="<?= $base ?>/ciclo/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-                <span class="a-txt"><strong>Ciclo escolar</strong><span>Ciclos y periodos</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('reportecolumna/index')): ?>
-            <a class="acceso" href="<?= $base ?>/reportecolumna/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></span>
-                <span class="a-txt"><strong>Reporte semanal</strong><span>Columnas que capturan las maestras</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
-            <?php if (can('reporte/index')): ?>
-            <a class="acceso" href="<?= $base ?>/reporte/index">
-                <span class="a-ico"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>
-                <span class="a-txt"><strong>Crear reportes</strong><span>Capturar y enviar el reporte de cualquier grupo</span></span>
-                <span class="chev"><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            </a>
-            <?php endif; ?>
+            <?php endforeach; ?>
         </div>
     </nav>
 

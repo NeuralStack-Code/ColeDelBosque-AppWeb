@@ -9,6 +9,9 @@ class MaestroController extends Controller
 
     public function index(): void
     {
-        $this->view('maestro/home', ['nombre' => $this->user() ?: 'Maestro']);
+        $this->view('maestro/home', [
+            'nombre'  => $this->user() ?: 'Maestro',
+            'accesos' => Accesos::panel($this->db ? Catalog::menu($this->db) : [], 'maestro'),   // lo que su perfil concede
+        ]);
     }
 }

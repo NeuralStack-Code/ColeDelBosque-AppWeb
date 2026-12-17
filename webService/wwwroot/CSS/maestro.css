@@ -34,7 +34,7 @@
 .panel-tiles {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 340px));
     justify-content: center;
-    gap: 28px; max-width: 760px; margin: 24px auto 90px; padding: 0 24px;
+    gap: 28px; max-width: 1120px; margin: 24px auto 90px; padding: 0 24px;
 }
 .tile {
     display: flex; flex-direction: column; align-items: center; text-align: center;
@@ -52,6 +52,10 @@
 .tile .tile-ico svg { width: 38px; height: 38px; }
 .tile:nth-child(1) .tile-ico { background: var(--azul-pieza); }
 .tile:nth-child(2) .tile-ico { background: var(--verde); }
+.tile:nth-child(3) .tile-ico { background: #f97316; }
+.tile:nth-child(4) .tile-ico { background: var(--azul-marca); }
+.tile:nth-child(5) .tile-ico { background: var(--rojo); }
+.tile:nth-child(6) .tile-ico { background: #14b8a6; }
 .tile h3 { font-family: var(--fuente-titulo); font-size: 1.35rem; }
 .tile p { color: var(--texto-suave); font-size: .95rem; }
 
